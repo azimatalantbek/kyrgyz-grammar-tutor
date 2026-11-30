@@ -1,0 +1,23 @@
+100 simulated learners per cell, 300 answers each; '>300' means skill 0.8 not reached
+
+family     policy            final skill  steps to 0.8  prereq viol.  rho@30
+irt        fixed_sequence          0.796          >300             0    0.21
+irt        random_unlocked         0.759           296             0    0.27
+irt        weakest_topic           0.862           223             0    0.45
+irt        adaptive                0.879           219             0    0.53
+
+bkt        fixed_sequence          0.798          >300             0    0.21
+bkt        random_unlocked         0.737          >300             0    0.36
+bkt        weakest_topic           0.853           235             0    0.42
+bkt        adaptive                0.831           260             0    0.34
+
+forgetting fixed_sequence          0.591          >300             0    0.21
+forgetting random_unlocked         0.528          >300             0    0.26
+forgetting weakest_topic           0.664          >300             0    0.46
+forgetting adaptive                0.712          >300             0    0.52
+
+noisy      fixed_sequence          0.794          >300             0    0.21
+noisy      random_unlocked         0.774           290             0    0.29
+noisy      weakest_topic           0.858           226             0    0.46
+noisy      adaptive                0.874           228             0    0.46
+
