@@ -2,7 +2,8 @@
 
 Specification (from the FYP proposal):
   m in [0, 1] per student and topic
-  m(0) = (c + 1) / (n + 2)                 initial diagnostic, strictly inside (0, 1)
+  m(0) = (c + 1) / (n + 2)                 tested topic
+  m(0) = 0.3                               untested topic
   p    = 1 / (1 + exp(-4 (m - d)))         expected success, d in {0.3, 0.5, 0.7}
   m'   = clip(m + K(n) (r - p), 0, 1)      r = 1 correct, 0 wrong
   K(n) = max(0.05, 0.25 / sqrt(1 + n))     n = earlier answers on this topic
@@ -13,9 +14,11 @@ DIFFICULTY = {"easy": 0.3, "medium": 0.5, "hard": 0.7}
 
 
 def initial_mastery(correct: int, total: int) -> float:
-    """Initial mastery from a diagnostic: (c + 1) / (n + 2)."""
+    """Initial mastery: 0.3 when untested, otherwise (c + 1) / (n + 2)."""
     if not 0 <= correct <= total:
         raise ValueError("need 0 <= correct <= total")
+    if total == 0:
+        return 0.3
     return (correct + 1) / (total + 2)
 
 

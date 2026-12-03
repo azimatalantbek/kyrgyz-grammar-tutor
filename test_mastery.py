@@ -9,6 +9,11 @@ def test_initial_mastery_strictly_inside_unit_interval():
             assert 0.0 < initial_mastery(c, n) < 1.0
 
 
+def test_initial_mastery_distinguishes_untested_and_tested_topics():
+    assert initial_mastery(0, 0) == pytest.approx(0.3)
+    assert initial_mastery(3, 5) == pytest.approx(4 / 7)
+
+
 def test_worked_examples_from_proposal():
     assert expected_success(0.5, 0.7) == pytest.approx(0.31, abs=0.005)
     assert update(0.5, 0.7, 1, 0) == pytest.approx(0.67, abs=0.005)

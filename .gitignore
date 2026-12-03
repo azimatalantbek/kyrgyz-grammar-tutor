@@ -2,4 +2,37 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+venv/
+env/
 .vscode/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+credentials.*
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local caches and temporary files
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.tmp
+*.temp
+*.swp
+*~
+
+# Private student records and school approval documents
+/private_data/
+/confidential_data/
+/student_data/
+/consent_documents/
+/permission_documents/
+*student_data*
+*consent_document*
+*permission_document*

@@ -12,22 +12,34 @@ def recent_error_rate(history, topic, window=5):
 
 
 def score(exercise, m, history, seen):
+    """Return the proposed weighted recommendation score."""
+    return sum(score_components(exercise, m, history, seen).values())
+
+
+def score_components(exercise, m, history, seen):
+    """Return each weighted contribution to the proposed recommendation score."""
     topic, d = exercise["topic"], exercise["difficulty"]
     p = expected_success(m[topic], d)
     fit = max(0.0, 1.0 - abs(p - TARGET_SUCCESS) / TARGET_SUCCESS)
     novelty = 0.0 if exercise["id"] in seen else 1.0
-    return (W_WEAK * (1 - m[topic]) + W_RECENT * recent_error_rate(history, topic)
-            + W_FIT * fit + W_NOVEL * novelty)
+    return {
+        "mastery_gap": W_WEAK * (1 - m[topic]),
+        "recent_errors": W_RECENT * recent_error_rate(history, topic),
+        "difficulty_fit": W_FIT * fit,
+        "novelty": W_NOVEL * novelty,
+    }
 
 
 def choose(exercises_by_topic, unlocked, m, history, seen):
     """Highest-scoring unseen exercise among unlocked topics (None if none left)."""
-    best, best_s = None, -1.0
+    best, best_s, best_key = None, -1.0, None
     for t in unlocked:
-        for ex in exercises_by_topic[t]:
-            if ex["id"] in seen:
+        for ex in exercises_by_topic.get(t, ()):
+            if ex["topic"] != t or ex["id"] in seen:
                 continue
             s = score(ex, m, history, seen)
-            if s > best_s:
-                best, best_s = ex, s
+            tie_key = (str(ex["topic"]), str(ex["id"]))
+            if (best is None or s > best_s
+                    or (s == best_s and tie_key < best_key)):
+                best, best_s, best_key = ex, s, tie_key
     return best
