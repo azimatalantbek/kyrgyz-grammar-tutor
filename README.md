@@ -17,16 +17,25 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `error_diagnosis.py` | Unicode-normalized, exact-answer matching against exercise-specific rules |
 | `interactive_demo.py` | Interactive terminal session and deterministic scripted demonstration |
 | `simulator.py`, `run_demo.py` | Existing synthetic learner simulation and policy comparison; historical results are not changed here |
+| `dashboard_logic.py` | Testable session, mastery, recommendation, log, CSV, and simulation helpers |
+| `dashboard.py` | Streamlit Practice, Mastery, Teacher, and Simulation dashboard |
+| `test_dashboard_logic.py` | Dashboard logic unit tests |
 | `test_*.py` | Existing and new unit/integration tests |
 
 The tutor starts with synthetic student ID `DEMO-001`. Its starting topics come from the existing graph (topics 3, 4, and 8). It does not collect real student data or send responses to external services.
 
 ## Installation
 
-Python 3.10 or newer is required. The prototype uses the Python standard library; install `pytest` to run tests:
+Python 3.10 or newer is required. Install `pytest` to run tests:
 
 ```powershell
 python -m pip install pytest
+```
+For the Phase 1 dashboard, install the UI dependencies and start Streamlit:
+
+```powershell
+python -m pip install -r requirements.txt
+streamlit run dashboard.py
 ```
 
 ## Run
@@ -38,6 +47,14 @@ python interactive_demo.py --demo
 ```
 
 The regular demo prompts for answers and whether to continue. `--demo` needs no manual input and demonstrates a known incorrect answer, a correct answer, an accepted alternative, and an unclassified answer. The simulation remains available with `python run_demo.py 20`.
+
+### Two-minute dashboard demo
+
+1. Start `streamlit run dashboard.py` and select a synthetic `DEMO-001` to `DEMO-005` student.
+2. On **Practice**, submit one correct, one incorrect, and one unknown answer.
+3. Open **Mastery** to show topic bars, the 0.6 unlock threshold, and prerequisite graph.
+4. Open **Teacher view** to show error categories, the session log, the teacher-review notice, and CSV export.
+5. Open **Simulation** and explain that the saved rows come from synthetic learners; they demonstrate code behaviour, not real-world validity.
 
 ## Example output
 
