@@ -1,6 +1,8 @@
 """Tests for SQLite persistence and event export."""
 import csv
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from error_diagnosis import load_exercises
 from graph import TOPICS
@@ -124,6 +126,18 @@ def test_database_stores_no_names(tmp_path):
     assert conn.execute(
         "SELECT code FROM students"
     ).fetchone()[0] == "S-7K3Q"
+    conn.close()
+
+
+def test_connection_can_log_from_a_streamlit_rerun_thread(tmp_path: Path) -> None:
+    """The dashboard can reuse its SQLite connection from a later script thread."""
+    conn = init_db(tmp_path / "threaded.db")
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        event_id = executor.submit(log_event, conn, _event()).result()
+
+    assert event_id == 1
+    assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 1
     conn.close()
 
 

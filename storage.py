@@ -8,8 +8,8 @@ from graph import TOPICS
 
 
 def init_db(path: str | Path = "tutor.db") -> sqlite3.Connection:
-    """Create the tutor SQLite tables and return an open connection."""
-    conn = sqlite3.connect(str(Path(path)))
+    """Create the tutor tables and return a connection reusable across reruns."""
+    conn = sqlite3.connect(str(Path(path)), check_same_thread=False)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(
         """
