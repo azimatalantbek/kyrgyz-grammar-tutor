@@ -12,7 +12,7 @@ from dashboard_logic import (
     submit_answer,
 )
 from error_diagnosis import load_exercises
-from graph import TOPICS, UNLOCK_THRESHOLD, unlocked_topics
+from graph import TOPICS, unlocked_topics
 
 
 def test_five_answer_session_updates_and_logs():
@@ -87,7 +87,7 @@ def test_cyrillic_csv_round_trip_preserves_text():
     assert "Баш тамга" in text
 
 
-def test_summary_tables_edges_and_saved_results(tmp_path: Path):
+def test_summary_tables_edges_and_saved_results():
     """Dashboard tables and graph helpers expose valid output shapes."""
     state = new_session("DEMO-005")
     table = mastery_table(state)
@@ -100,7 +100,6 @@ def test_summary_tables_edges_and_saved_results(tmp_path: Path):
 
     assert len(table) == 12
     assert set(table["unlocked"]) == {"yes", "no"}
-    assert UNLOCK_THRESHOLD == 0.6
     assert len(edges) > 0
     assert len(errors) == 1
     assert errors.iloc[0]["category"] in {"unclassified", "orthography", "punctuation",

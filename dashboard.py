@@ -44,7 +44,7 @@ def graphviz_source(state: dict[str, Any]) -> str:
         lines.append(
             f'  T{topic} [label="T{topic}: {name}", style=filled, fillcolor={color}];'
         )
-    for prerequisite, topic, _unlocked in graph_edges(state):
+    for prerequisite, topic, _ in graph_edges(state):
         lines.append(f"  T{prerequisite} -> T{topic};")
     lines.append("}")
     return "\n".join(lines)

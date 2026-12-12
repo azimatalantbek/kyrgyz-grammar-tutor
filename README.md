@@ -19,12 +19,13 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `simulator.py`, `run_demo.py` | Existing synthetic learner simulation and policy comparison; historical results are not changed here |
 | `dashboard_logic.py` | Testable session, mastery, recommendation, log, CSV, and simulation helpers |
 | `dashboard.py` | Streamlit Practice, Mastery, Teacher, and Simulation dashboard |
+| `.streamlit/config.toml` | Disables Streamlit usage telemetry for the offline demo |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
 | `test_*.py` | Existing and new unit/integration tests |
 | `storage.py` | SQLite students/events, mastery restoration, and UTF-8 CSV export |
 | `test_storage.py` | Persistence, Cyrillic export, and anonymous-code tests |
 
-The tutor starts with synthetic student ID `DEMO-001`. Its starting topics come from the existing graph (topics 3, 4, and 8). It does not collect real student data or send responses to external services.
+The tutor starts with synthetic student ID `DEMO-001`. Its starting topics come from the existing graph (topics 3, 4, and 8). It does not collect real student data or send responses to external services. Streamlit usage telemetry is disabled in the project configuration.
 
 ## Installation
 

@@ -6,7 +6,7 @@ from typing import Any
 
 import pandas as pd
 
-from graph import PREREQ, TOPICS, UNLOCK_THRESHOLD, unlocked_topics
+from graph import PREREQ, TOPICS, unlocked_topics
 from interactive_demo import (
     build_exercise_bank,
     initial_student_mastery,
