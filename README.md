@@ -21,6 +21,8 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `dashboard.py` | Streamlit Practice, Mastery, Teacher, and Simulation dashboard |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
 | `test_*.py` | Existing and new unit/integration tests |
+| `storage.py` | SQLite students/events, mastery restoration, and UTF-8 CSV export |
+| `test_storage.py` | Persistence, Cyrillic export, and anonymous-code tests |
 
 The tutor starts with synthetic student ID `DEMO-001`. Its starting topics come from the existing graph (topics 3, 4, and 8). It does not collect real student data or send responses to external services.
 
@@ -47,6 +49,16 @@ python interactive_demo.py --demo
 ```
 
 The regular demo prompts for answers and whether to continue. `--demo` needs no manual input and demonstrates a known incorrect answer, a correct answer, an accepted alternative, and an unclassified answer. The simulation remains available with `python run_demo.py 20`.
+
+Optional SQLite event logging is available for the terminal tutor:
+
+```powershell
+python interactive_demo.py --log-db
+python interactive_demo.py --demo --log-db tutor.db
+python -c "from storage import init_db, export_csv; c=init_db('tutor.db'); print(export_csv(c, 'events.csv')); c.close()"
+```
+
+The dashboard has a sidebar checkbox named **Persist events to tutor.db**. Database files are ignored by Git. Logging stores only anonymous synthetic codes and exercise/event fields; it does not store names or contact details.
 
 ### Two-minute dashboard demo
 

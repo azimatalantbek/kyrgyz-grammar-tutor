@@ -1,0 +1,117 @@
+"""Tests for SQLite persistence and event export."""
+import csv
+import sqlite3
+
+from error_diagnosis import load_exercises
+from graph import TOPICS
+from interactive_demo import build_exercise_bank, process_answer
+from storage import export_csv, init_db, load_mastery, log_event
+
+
+def _event(student_code: str = "DEMO-101") -> dict:
+    """Build one synthetic event for storage tests."""
+    return {
+        "student_code": student_code,
+        "exercise_id": "T4_E001",
+        "topic": 4,
+        "answer": "Бул кыз абдан сулу.",
+        "status": "incorrect",
+        "category": "orthography",
+        "subtype": "long_vowels",
+        "mastery_before": 0.3,
+        "mastery_after": 0.175,
+        "expected_success": 0.5,
+        "recommended_next": "T3_E001",
+        "mode": "adaptive",
+    }
+
+
+def test_every_answered_exercise_is_logged(tmp_path):
+    """Five answered exercises produce five database events."""
+    conn = init_db(tmp_path / "tutor.db")
+    exercises = load_exercises()
+    mastery = {topic: 0.3 for topic in TOPICS}
+    history = []
+    answer_counts = {topic: 0 for topic in TOPICS}
+    seen = set()
+
+    for exercise in exercises[:5]:
+        processed = process_answer(
+            exercise,
+            exercise["accepted_answers"][0],
+            mastery,
+            history,
+            answer_counts,
+            seen,
+        )
+        diagnosis = processed["diagnosis"]
+        log_event(
+            conn,
+            {
+                "student_code": "DEMO-102",
+                "exercise_id": exercise["id"],
+                "topic": exercise["topic"],
+                "answer": exercise["accepted_answers"][0],
+                "status": diagnosis["status"],
+                "category": diagnosis["category"],
+                "subtype": diagnosis["subtype"],
+                "mastery_before": processed["mastery_before"],
+                "mastery_after": processed["mastery_after"],
+                "expected_success": processed["expected_success"],
+                "recommended_next": None,
+                "mode": "adaptive",
+            },
+        )
+
+    count = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+    assert count == 5
+    conn.close()
+
+
+def test_csv_round_trips_cyrillic(tmp_path):
+    """CSV export retains Kyrgyz text and reports the written row count."""
+    conn = init_db(tmp_path / "tutor.db")
+    event = _event()
+    event["answer"] = "Бишкекке эртең барабыз."
+    event["category"] = "пунктуация"
+    log_event(conn, event)
+    out_path = tmp_path / "events.csv"
+
+    count = export_csv(conn, out_path)
+
+    assert count == 1
+    with out_path.open("r", encoding="utf-8", newline="") as csv_file:
+        rows = list(csv.DictReader(csv_file))
+    assert rows[0]["answer"] == "Бишкекке эртең барабыз."
+    assert rows[0]["category"] == "пунктуация"
+    conn.close()
+
+
+def test_load_mastery_defaults_and_restores_latest_topic_value(tmp_path):
+    """Untested topics stay 0.3 and logged mastery is restored."""
+    conn = init_db(tmp_path / "tutor.db")
+    event = _event()
+    event["mastery_after"] = 0.73
+    log_event(conn, event)
+
+    mastery = load_mastery(conn, "DEMO-101")
+
+    assert mastery[4] == 0.73
+    assert all(mastery[topic] == 0.3 for topic in TOPICS if topic != 4)
+    conn.close()
+
+
+def test_database_stores_no_names(tmp_path):
+    """The anonymous student table stores codes only."""
+    conn = init_db(tmp_path / "tutor.db")
+    log_event(conn, _event("S-7K3Q"))
+
+    columns = [
+        row[1]
+        for row in conn.execute("PRAGMA table_info(students)").fetchall()
+    ]
+    assert columns == ["code"]
+    assert conn.execute(
+        "SELECT code FROM students"
+    ).fetchone()[0] == "S-7K3Q"
+    conn.close()

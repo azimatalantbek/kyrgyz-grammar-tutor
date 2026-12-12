@@ -22,6 +22,9 @@ secrets.*
 .ruff_cache/
 .coverage
 htmlcov/
+*.db
+*.sqlite
+*.sqlite3
 *.tmp
 *.temp
 *.swp

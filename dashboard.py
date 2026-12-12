@@ -17,11 +17,18 @@ from dashboard_logic import (
 from error_diagnosis import load_exercises
 from interactive_demo import CATEGORY_NAMES_KY, TOPIC_NAMES_KY
 from recommender import score, score_components
+from storage import init_db, load_mastery, log_event
 
 
 def reset_session() -> None:
     """Reset the in-memory synthetic demo session."""
-    st.session_state.state = new_session(st.session_state.student_code)
+    state = new_session(st.session_state.student_code)
+    if st.session_state.get("persist_events") and "db_conn" in st.session_state:
+        state["mastery"] = load_mastery(
+            st.session_state.db_conn,
+            st.session_state.student_code,
+        )
+    st.session_state.state = state
     st.session_state.current_exercise = None
     st.session_state.feedback = None
 
@@ -50,6 +57,17 @@ student_code = st.sidebar.selectbox(
     "Synthetic student",
     [f"DEMO-{number:03d}" for number in range(1, 6)],
 )
+persist_events = st.sidebar.checkbox(
+    "Persist events to tutor.db",
+    value=False,
+)
+if persist_events:
+    if "db_conn" not in st.session_state:
+        st.session_state.db_conn = init_db("tutor.db")
+else:
+    st.session_state.pop("db_conn", None)
+st.session_state.persist_events = persist_events
+
 if "student_code" not in st.session_state:
     st.session_state.student_code = student_code
 if st.session_state.student_code != student_code:
@@ -57,6 +75,11 @@ if st.session_state.student_code != student_code:
     reset_session()
 if "state" not in st.session_state:
     st.session_state.state = new_session(st.session_state.student_code)
+    if persist_events:
+        st.session_state.state["mastery"] = load_mastery(
+            st.session_state.db_conn,
+            st.session_state.student_code,
+        )
     st.session_state.current_exercise = None
     st.session_state.feedback = None
 
@@ -92,6 +115,31 @@ with tab_practice:
         answer = st.text_input("Жообуңуз", key=f"answer-{exercise['id']}")
         if st.button("Submit", type="primary"):
             feedback = submit_answer(st.session_state.state, exercise, answer)
+            if st.session_state.persist_events:
+                recommended = next_exercise(
+                    st.session_state.state,
+                    exercises,
+                )
+                diagnosis = feedback["diagnosis"]
+                log_event(
+                    st.session_state.db_conn,
+                    {
+                        "student_code": st.session_state.student_code,
+                        "exercise_id": exercise["id"],
+                        "topic": exercise["topic"],
+                        "answer": answer,
+                        "status": diagnosis["status"],
+                        "category": diagnosis["category"],
+                        "subtype": diagnosis["subtype"],
+                        "mastery_before": feedback["mastery_before"],
+                        "mastery_after": feedback["mastery_after"],
+                        "expected_success": feedback["expected_success"],
+                        "recommended_next": (
+                            recommended["id"] if recommended is not None else None
+                        ),
+                        "mode": "adaptive",
+                    },
+                )
             st.session_state.feedback = feedback
             st.session_state.current_exercise = None
 

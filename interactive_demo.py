@@ -8,6 +8,7 @@ from error_diagnosis import diagnose, load_exercises
 from graph import TOPICS, unlocked_topics
 from mastery import expected_success, initial_mastery, step_size, update
 from recommender import choose, score, score_components
+from storage import init_db, load_mastery, log_event
 
 STUDENT_ID = "DEMO-001"
 
@@ -238,8 +239,17 @@ def _demo_cases(
     return cases
 
 
-def run_demo(exercises: list[dict[str, Any]]) -> None:
-    mastery = initial_student_mastery()
+def run_demo(
+    exercises: list[dict[str, Any]],
+    log_db: str | None = None,
+) -> None:
+    """Run the deterministic demo, optionally persisting synthetic events."""
+    conn = init_db(log_db) if log_db is not None else None
+    mastery = (
+        load_mastery(conn, STUDENT_ID)
+        if conn is not None
+        else initial_student_mastery()
+    )
     history: list[tuple[int, int]] = []
     answer_counts = {topic: 0 for topic in TOPICS}
     seen: set[str] = set()
@@ -260,14 +270,47 @@ def run_demo(exercises: list[dict[str, Any]]) -> None:
         )
         outcomes[processed["diagnosis"]["status"]] += 1
         _show_result(exercise, processed)
-        _recommend_next(bank, mastery, history, seen)
+        next_exercise = _recommend_next(bank, mastery, history, seen)
+        if conn is not None:
+            diagnosis = processed["diagnosis"]
+            log_event(
+                conn,
+                {
+                    "student_code": STUDENT_ID,
+                    "exercise_id": exercise["id"],
+                    "topic": exercise["topic"],
+                    "answer": answer,
+                    "status": diagnosis["status"],
+                    "category": diagnosis["category"],
+                    "subtype": diagnosis["subtype"],
+                    "mastery_before": processed["mastery_before"],
+                    "mastery_after": processed["mastery_after"],
+                    "expected_success": processed["expected_success"],
+                    "recommended_next": (
+                        next_exercise["id"] if next_exercise is not None else None
+                    ),
+                    "mode": "adaptive",
+                },
+            )
+    if conn is not None:
+        conn.close()
     _print_summary(mastery, outcomes, seen)
 
 
-def run_interactive(exercises: list[dict[str, Any]], input_fn: Callable[[str], str] | None = None) -> None:
+def run_interactive(
+    exercises: list[dict[str, Any]],
+    input_fn: Callable[[str], str] | None = None,
+    log_db: str | None = None,
+) -> None:
+    """Run the interactive tutor, optionally persisting answered exercises."""
     if input_fn is None:
         input_fn = input
-    mastery = initial_student_mastery()
+    conn = init_db(log_db) if log_db is not None else None
+    mastery = (
+        load_mastery(conn, STUDENT_ID)
+        if conn is not None
+        else initial_student_mastery()
+    )
     history: list[tuple[int, int]] = []
     answer_counts = {topic: 0 for topic in TOPICS}
     seen: set[str] = set()
@@ -290,12 +333,35 @@ def run_interactive(exercises: list[dict[str, Any]], input_fn: Callable[[str], s
         outcomes[processed["diagnosis"]["status"]] += 1
         _show_result(exercise, processed)
         next_exercise = _recommend_next(bank, mastery, history, seen)
+        if conn is not None:
+            diagnosis = processed["diagnosis"]
+            log_event(
+                conn,
+                {
+                    "student_code": STUDENT_ID,
+                    "exercise_id": exercise["id"],
+                    "topic": exercise["topic"],
+                    "answer": answer,
+                    "status": diagnosis["status"],
+                    "category": diagnosis["category"],
+                    "subtype": diagnosis["subtype"],
+                    "mastery_before": processed["mastery_before"],
+                    "mastery_after": processed["mastery_after"],
+                    "expected_success": processed["expected_success"],
+                    "recommended_next": (
+                        next_exercise["id"] if next_exercise is not None else None
+                    ),
+                    "mode": "adaptive",
+                },
+            )
         if next_exercise is None:
             break
         if input_fn("Улантуубу? (ооба/жок): ").strip().lower() not in {
             "ооба", "о", "yes", "y",
         }:
             break
+    if conn is not None:
+        conn.close()
     _print_summary(mastery, outcomes, seen)
 
 
@@ -313,12 +379,20 @@ def main() -> None:
         action="store_true",
         help="run deterministic examples without interactive input",
     )
+    parser.add_argument(
+        "--log-db",
+        nargs="?",
+        const="tutor.db",
+        default=None,
+        metavar="PATH",
+        help="optionally log answered exercises to a SQLite database",
+    )
     args = parser.parse_args()
     exercises = load_exercises()
     if args.demo:
-        run_demo(exercises)
+        run_demo(exercises, log_db=args.log_db)
     else:
-        run_interactive(exercises)
+        run_interactive(exercises, log_db=args.log_db)
 
 
 if __name__ == "__main__":
