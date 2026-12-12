@@ -223,7 +223,10 @@ with tab_teacher:
     st.warning("Exercises are pending teacher review")
     errors = error_summary(st.session_state.state)
     if errors.empty:
-        st.info("No submitted answers yet.")
+        if st.session_state.state["log"]:
+            st.info("No categorized errors yet.")
+        else:
+            st.info("No submitted answers yet.")
     else:
         st.bar_chart(errors.set_index("category")["count"])
         st.dataframe(errors, use_container_width=True)

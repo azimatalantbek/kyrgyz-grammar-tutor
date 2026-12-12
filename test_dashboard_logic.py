@@ -61,6 +61,18 @@ def test_unclassified_answer_leaves_mastery_unchanged():
     assert state["mastery"][exercise["topic"]] == before
 
 
+def test_correct_answers_are_logged_without_adding_error_categories():
+    """Correct answers are logged but do not appear in the error summary."""
+    state = new_session("DEMO-006")
+    exercise = next_exercise(state, load_exercises())
+    assert exercise is not None
+
+    submit_answer(state, exercise, exercise["accepted_answers"][0])
+
+    assert len(state["log"]) == 1
+    assert error_summary(state).empty
+
+
 def test_cyrillic_csv_round_trip_preserves_text():
     """Exported CSV starts with BOM and retains Cyrillic session data."""
     state = new_session("DEMO-004")
