@@ -191,8 +191,9 @@ with tab_practice:
 with tab_mastery:
     st.header("Mastery")
     table = mastery_table(st.session_state.state)
-    chart_data = table.rename(columns={"Kyrgyz name": "topic"})
-    chart_data = chart_data.reset_index()
+    chart_data = table[
+        ["Kyrgyz name", "mastery", "English name", "unlocked"]
+    ].rename(columns={"Kyrgyz name": "topic"})
     st.vega_lite_chart(
         chart_data,
         {
@@ -202,7 +203,6 @@ with tab_mastery:
                     "encoding": {
                         "x": {"field": "topic", "type": "nominal", "sort": None},
                         "y": {"field": "mastery", "type": "quantitative", "scale": {"domain": [0, 1]}},
-                        "tooltip": ["topic", "English name", "mastery", "unlocked"],
                     },
                 },
                 {
@@ -247,7 +247,24 @@ with tab_simulation:
     st.header("Synthetic learner simulation")
     saved = load_simulation_results()
     st.dataframe(saved, use_container_width=True)
-    st.bar_chart(saved.set_index(["learner_type", "policy"])["final_skill"])
+    st.vega_lite_chart(
+        saved,
+        {
+            "mark": "bar",
+            "encoding": {
+                "x": {"field": "policy", "type": "nominal"},
+                "xOffset": {"field": "learner_type", "type": "nominal"},
+                "y": {
+                    "field": "final_skill",
+                    "type": "quantitative",
+                    "scale": {"domain": [0, 1]},
+                },
+                "color": {"field": "learner_type", "type": "nominal"},
+            },
+            "width": "container",
+        },
+        use_container_width=True,
+    )
     st.caption(
         "Synthetic learners; shows the code works, not real-world validity. "
         "Targets not met: rho >= 0.7, 20% efficiency."
