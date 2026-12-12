@@ -4,7 +4,7 @@ import sqlite3
 
 from error_diagnosis import load_exercises
 from graph import TOPICS
-from interactive_demo import build_exercise_bank, process_answer
+from interactive_demo import process_answer, run_demo, run_interactive
 from storage import export_csv, init_db, load_mastery, log_event
 
 
@@ -74,11 +74,12 @@ def test_csv_round_trips_cyrillic(tmp_path):
     event = _event()
     event["answer"] = "Бишкекке эртең барабыз."
     event["category"] = "пунктуация"
-    log_event(conn, event)
+    event_id = log_event(conn, event)
     out_path = tmp_path / "events.csv"
 
     count = export_csv(conn, out_path)
 
+    assert event_id == 1
     assert count == 1
     with out_path.open("r", encoding="utf-8", newline="") as csv_file:
         rows = list(csv.DictReader(csv_file))
@@ -106,12 +107,64 @@ def test_database_stores_no_names(tmp_path):
     conn = init_db(tmp_path / "tutor.db")
     log_event(conn, _event("S-7K3Q"))
 
-    columns = [
+    student_columns = [
         row[1]
         for row in conn.execute("PRAGMA table_info(students)").fetchall()
     ]
-    assert columns == ["code"]
+    event_columns = [
+        row[1]
+        for row in conn.execute("PRAGMA table_info(events)").fetchall()
+    ]
+    assert student_columns == ["code"]
+    assert event_columns == [
+        "id", "ts", "student_code", "exercise_id", "topic", "answer",
+        "status", "category", "subtype", "mastery_before", "mastery_after",
+        "expected_success", "recommended_next", "mode",
+    ]
     assert conn.execute(
         "SELECT code FROM students"
     ).fetchone()[0] == "S-7K3Q"
     conn.close()
+
+
+def test_terminal_demo_persists_every_answer(tmp_path):
+    """The --demo logging path writes all four synthetic answers."""
+    database_path = tmp_path / "demo.db"
+
+    run_demo(load_exercises(), log_db=str(database_path))
+
+    conn = sqlite3.connect(database_path)
+    rows = conn.execute(
+        "SELECT student_code, status FROM events ORDER BY id"
+    ).fetchall()
+    conn.close()
+    assert rows == [
+        ("DEMO-001", "incorrect"),
+        ("DEMO-001", "correct"),
+        ("DEMO-001", "correct"),
+        ("DEMO-001", "unclassified"),
+    ]
+
+
+def test_interactive_tutor_persists_answer_when_enabled(tmp_path):
+    """The interactive logging path records the submitted response."""
+    database_path = tmp_path / "interactive.db"
+    responses = iter(["Бишкекке эртең барабыз.", "жок"])
+
+    run_interactive(
+        load_exercises(),
+        input_fn=lambda _: next(responses),
+        log_db=str(database_path),
+    )
+
+    conn = sqlite3.connect(database_path)
+    row = conn.execute(
+        "SELECT student_code, exercise_id, answer, status FROM events"
+    ).fetchone()
+    conn.close()
+    assert row == (
+        "DEMO-001",
+        "T3_E001",
+        "Бишкекке эртең барабыз.",
+        "correct",
+    )
