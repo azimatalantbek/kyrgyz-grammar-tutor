@@ -4,6 +4,7 @@ This is a limited exact-answer ruleset, not a general-purpose Kyrgyz grammar
 checker. Unmatched answers remain unclassified for teacher review.
 """
 import json
+import re
 import unicodedata
 from pathlib import Path
 from typing import Any, Mapping
@@ -24,10 +25,11 @@ UNCLASSIFIED_EXPLANATION = (
 
 
 def normalize_answer(answer: str) -> str:
-    """Normalize Unicode composition and surrounding whitespace only."""
+    """Normalize Unicode, trim ends, and collapse internal spaces and tabs."""
     if not isinstance(answer, str):
         raise TypeError("answer must be a string")
-    return unicodedata.normalize("NFC", answer.strip())
+    normalized = unicodedata.normalize("NFC", answer.strip())
+    return re.sub(r"[ \t]+", " ", normalized)
 
 
 def load_exercises(path: str | Path | None = None) -> list[dict[str, Any]]:

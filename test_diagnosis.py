@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from error_diagnosis import diagnose, load_exercises, normalize_answer
@@ -83,6 +85,42 @@ def test_unknown_answer_is_unclassified_without_expected_category(exercises):
 def test_normalization_preserves_kyrgyz_unicode_and_only_strips_edges():
     answer = "  ӨҢҮөңү  "
     assert normalize_answer(answer) == "ӨҢҮөңү"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["Мен бир аз  күттүм.", "Мен бир аз\tкүттүм."],
+)
+def test_internal_spaces_and_tabs_match_accepted_answer(
+    exercises: dict[str, dict[str, Any]],
+    answer: str,
+) -> None:
+    """Runs of spaces or tabs match the same accepted sentence."""
+    assert diagnose(exercises["T1_E001"], answer)["status"] == "correct"
+
+
+def test_internal_word_spacing_remains_significant(
+    exercises: dict[str, dict[str, Any]],
+) -> None:
+    """Collapsing whitespace does not join separate words."""
+    exercise = exercises["T1_E001"]
+    answer = "Мен бираз күттүм."
+    accepted = exercise["accepted_answers"][0]
+
+    assert normalize_answer(answer) != normalize_answer(accepted)
+    assert diagnose(exercise, answer)["status"] == "incorrect"
+
+
+def test_missing_hyphen_remains_significant(
+    exercises: dict[str, dict[str, Any]],
+) -> None:
+    """Whitespace normalization never removes a significant hyphen."""
+    exercise = exercises["T2_E001"]
+    answer = "Бала чака короодо ойноп жүрөт."
+    accepted = exercise["accepted_answers"][0]
+
+    assert normalize_answer(answer) != normalize_answer(accepted)
+    assert diagnose(exercise, answer)["status"] == "incorrect"
 
 
 def test_punctuation_and_capitalization_remain_significant(exercises):
