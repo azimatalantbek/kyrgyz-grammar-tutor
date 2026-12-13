@@ -4,7 +4,7 @@
 
 Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. Academic Supervisor: Dr Gulshat Mukhametzhanova. Project Owner: Ms Ishenalieva Gulzhan, Alysh Secondary School.
 
-**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, adaptive recommender, and fixed-sequence baseline are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
+**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, adaptive recommender, fixed-sequence baseline, and local REST API are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
 
 ## Completed functionality
 
@@ -22,13 +22,15 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `simulator.py`, `run_demo.py` | Existing synthetic learner simulation and policy comparison; historical results are not changed here |
 | `dashboard_logic.py` | Testable session, mastery, recommendation, log, CSV, and simulation helpers |
 | `dashboard.py` | Streamlit Diagnostic, adaptive/fixed Practice, Mastery, Teacher, and Simulation dashboard |
+| `api.py` | Local FastAPI endpoints for topics, exercises, diagnostics, mastery, modes, and practice |
 | `.streamlit/config.toml` | Disables Streamlit usage telemetry for the offline demo |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
 | `test_baseline.py` | Fixed-sequence selection tests |
 | `test_exercise_bank.py` | Exercise validation, coverage, import, backup, and atomic-save tests |
+| `test_api.py` | REST API and persistent student-flow tests |
 | `test_diagnostic.py` | Diagnostic selection and mastery-estimation tests |
 | `test_*.py` | Existing and new unit/integration tests |
-| `storage.py` | SQLite student modes, events, mastery restoration, and UTF-8 CSV export |
+| `storage.py` | SQLite student modes, events, mastery and practice-state restoration, and UTF-8 CSV export |
 | `test_storage.py` | Persistence, Cyrillic export, and anonymous-code tests |
 
 The tutor starts with synthetic student ID `DEMO-001`. Its starting topics come from the existing graph (topics 3, 4, and 8). It does not collect real student data or send responses to external services. Streamlit usage telemetry is disabled in the project configuration.
@@ -46,6 +48,17 @@ For the Phase 1 dashboard, install the UI dependencies and start Streamlit:
 python -m pip install -r requirements.txt
 streamlit run dashboard.py
 ```
+
+For the local backend API, the same requirements install FastAPI, Uvicorn, and its test client:
+
+```powershell
+python -m pip install -r requirements.txt
+# Optional: set this before launching the server to enable CSV export.
+$env:TUTOR_API_EXPORT_TOKEN = Read-Host "CSV export token"
+python -m uvicorn api:app --host 127.0.0.1 --reload
+```
+
+The API runner and documented Uvicorn command bind to `127.0.0.1` only; they do not accept external network connections by default. Practice and diagnostic routes have no authentication, so keep the server local and do not bind it to `0.0.0.0`.
 
 ## Run
 
@@ -71,6 +84,41 @@ python interactive_demo.py --demo --log-db tutor.db
 python interactive_demo.py --diagnostic --log-db tutor.db
 python -c "from storage import init_db, export_csv; c=init_db('tutor.db'); print(export_csv(c, 'events.csv')); c.close()"
 ```
+
+### Backend API (FR7)
+
+The API reuses the tutor's existing diagnostic, mastery, recommendation, fixed-sequence, and SQLite event-log logic. It uses `tutor.db` and `demo_exercises.json` beside `api.py`; exercise-list responses omit accepted answers and diagnosis rules. Student codes are anonymous identifiers.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Health check |
+| `GET /topics` | Topic IDs and names |
+| `GET /exercises?topic=3` | Public exercise content, optionally filtered by topic |
+| `GET /exercises/{exercise_id}` | Public content for one exercise |
+| `GET /diagnostic/items?per_topic=1&seed=0` | Reproducible diagnostic sample |
+| `GET /events.csv` | Export event log; requires `X-Export-Token` |
+| `GET /students/{code}/mastery` | Saved mode and latest mastery by topic |
+| `PUT /students/{code}/mode` | Save `adaptive` or `fixed`, without resetting progress |
+| `GET /students/{code}/next` | Recommend the next unseen exercise using the saved mode |
+| `POST /students/{code}/answers` | Diagnose and log a practice answer |
+| `POST /students/{code}/diagnostic` | Score and log submitted diagnostic answers |
+
+Example requests from PowerShell:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+# In this client shell, set the same token configured in the server process.
+$env:TUTOR_API_EXPORT_TOKEN = Read-Host "CSV export token"
+Invoke-RestMethod http://127.0.0.1:8000/events.csv `
+  -Headers @{ "X-Export-Token" = $env:TUTOR_API_EXPORT_TOKEN }
+Invoke-RestMethod -Method Put -Uri http://127.0.0.1:8000/students/DEMO-001/mode `
+  -ContentType "application/json" -Body '{"mode":"fixed"}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/students/DEMO-001/answers `
+  -ContentType "application/json" `
+  -Body '{"exercise_id":"T3_E001","answer":"Бишкекке эртең барабыз."}'
+```
+
+Set `TUTOR_API_EXPORT_TOKEN` in the server process environment to enable CSV export. Missing, unset, or incorrect tokens receive `401 Unauthorized`; the token is never stored in source code. The API defines no student name, email, phone, address, or other contact fields; use anonymous student codes. Practice events use the existing event columns and store the selected mode. Diagnostic events continue to use `mode="diagnostic"`. Prior practice history and seen exercises are restored from those events on each request.
 
 The dashboard has a sidebar checkbox named **Persist events to tutor.db**. Database files are ignored by Git. Logging stores only anonymous synthetic codes and exercise/event fields; it does not store names or contact details.
 

@@ -1,6 +1,7 @@
 """SQLite persistence helpers for anonymous tutor event logging."""
 import csv
 import sqlite3
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -157,8 +158,37 @@ def load_mastery(
     return mastery
 
 
-def export_csv(conn: sqlite3.Connection, out_path: str | Path) -> int:
-    """Write all event rows to UTF-8 CSV and return the row count."""
+def load_practice_state(
+    conn: sqlite3.Connection,
+    student_code: str,
+) -> tuple[list[tuple[int, int]], dict[int, int], set[str]]:
+    """Restore practice history, answer counts, and seen IDs from events."""
+    history: list[tuple[int, int]] = []
+    answer_counts = {topic: 0 for topic in TOPICS}
+    seen: set[str] = set()
+    rows = conn.execute(
+        """
+        SELECT topic, exercise_id, status
+        FROM events
+        WHERE student_code = ?
+          AND mode IN ('adaptive', 'fixed')
+        ORDER BY id
+        """,
+        (student_code,),
+    ).fetchall()
+    for topic, exercise_id, status in rows:
+        if topic not in TOPICS:
+            continue
+        seen.add(exercise_id)
+        if status in {"correct", "incorrect"}:
+            response = 1 if status == "correct" else 0
+            history.append((topic, response))
+            answer_counts[topic] += 1
+    return history, answer_counts, seen
+
+
+def export_csv_content(conn: sqlite3.Connection) -> tuple[bytes, int]:
+    """Serialize all event rows to UTF-8 CSV and return content and row count."""
     columns = [
         "id", "ts", "student_code", "exercise_id", "topic", "answer",
         "status", "category", "subtype", "mastery_before", "mastery_after",
@@ -167,10 +197,17 @@ def export_csv(conn: sqlite3.Connection, out_path: str | Path) -> int:
     rows = conn.execute(
         f"SELECT {', '.join(columns)} FROM events ORDER BY id"
     ).fetchall()
+    buffer = StringIO(newline="")
+    writer = csv.writer(buffer)
+    writer.writerow(columns)
+    writer.writerows(rows)
+    return buffer.getvalue().encode("utf-8"), len(rows)
+
+
+def export_csv(conn: sqlite3.Connection, out_path: str | Path) -> int:
+    """Write all event rows to UTF-8 CSV and return the row count."""
+    content, row_count = export_csv_content(conn)
     path = Path(out_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as csv_file:
-        writer = csv.writer(csv_file)
-        writer.writerow(columns)
-        writer.writerows(rows)
-    return len(rows)
+    path.write_bytes(content)
+    return row_count

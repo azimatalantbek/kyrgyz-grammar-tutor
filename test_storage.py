@@ -11,6 +11,7 @@ from storage import (
     export_csv,
     init_db,
     load_mastery,
+    load_practice_state,
     load_student_mode,
     log_event,
     save_student_mode,
@@ -108,6 +109,28 @@ def test_load_mastery_defaults_and_restores_latest_topic_value(tmp_path):
 
     assert mastery[4] == 0.73
     assert all(mastery[topic] == 0.3 for topic in TOPICS if topic != 4)
+    conn.close()
+
+
+def test_load_practice_state_restores_only_practice_events(tmp_path):
+    conn = init_db(tmp_path / "practice-state.db")
+    correct = _event("DEMO-STATE")
+    correct["exercise_id"] = "T4_E001"
+    correct["status"] = "correct"
+    unclassified = _event("DEMO-STATE")
+    unclassified["exercise_id"] = "T4_E002"
+    unclassified["status"] = "unclassified"
+    diagnostic = _event("DEMO-STATE")
+    diagnostic["exercise_id"] = "T4_E003"
+    diagnostic["mode"] = "diagnostic"
+    for event in (correct, unclassified, diagnostic):
+        log_event(conn, event)
+
+    history, answer_counts, seen = load_practice_state(conn, "DEMO-STATE")
+
+    assert history == [(4, 1)]
+    assert answer_counts[4] == 1
+    assert seen == {"T4_E001", "T4_E002"}
     conn.close()
 
 
