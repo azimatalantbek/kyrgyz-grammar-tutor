@@ -15,6 +15,7 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `recommender.py` | Existing weighted recommendation formula, difficulty fit, unseen-exercise filtering, and reproducible tie-breaking |
 | `baseline.py` | Reusable fixed exercise sequence, independent of mastery, unlocks, and recommender scores |
 | `demo_exercises.json` | Twenty-three author-created Kyrgyz demonstration exercises, separate from evaluation data |
+| `exercise_bank.py` | Shared validation, coverage reporting, CSV import, and safe bank editing |
 | `error_diagnosis.py` | Unicode-normalized, exact-answer matching against exercise-specific rules |
 | `diagnostic.py` | Seeded per-topic diagnostic sampling and initial mastery estimates |
 | `interactive_demo.py` | Diagnostic, interactive terminal session, and deterministic scripted demonstration |
@@ -24,6 +25,7 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `.streamlit/config.toml` | Disables Streamlit usage telemetry for the offline demo |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
 | `test_baseline.py` | Fixed-sequence selection tests |
+| `test_exercise_bank.py` | Exercise validation, coverage, import, backup, and atomic-save tests |
 | `test_diagnostic.py` | Diagnostic selection and mastery-estimation tests |
 | `test_*.py` | Existing and new unit/integration tests |
 | `storage.py` | SQLite student modes, events, mastery restoration, and UTF-8 CSV export |
@@ -73,6 +75,12 @@ python -c "from storage import init_db, export_csv; c=init_db('tutor.db'); print
 The dashboard has a sidebar checkbox named **Persist events to tutor.db**. Database files are ignored by Git. Logging stores only anonymous synthetic codes and exercise/event fields; it does not store names or contact details.
 
 The sidebar's **Exercise mode** is saved per student. **Adaptive** retains the current mastery-based recommender. **Fixed** uses a textbook-style sequence: topics in ascending topic number, then exercises in ascending difficulty and exercise ID. It skips seen exercises, ignores mastery and recommender scores, and does not apply the 0.6 unlock rule. Switching modes does not reset mastery, seen exercises, or the session log. Practice events use the existing event schema and record `adaptive` or `fixed` in its `mode` column; diagnostic remains available in either mode, and diagnostic submissions retain `diagnostic`.
+
+### Exercise-bank tools
+
+In the Teacher view's **Bank** section, download the CSV template, have the teacher fill it with exercise content, upload it, review the preview, and explicitly choose **Import valid rows**. Each row is validated before it is added. Rejected rows are shown with their reasons; the dashboard then shows the validation result, coverage counts, topic chart, total-versus-400 target, remaining gap, and pending-review count. The supported import columns are `topic`, `difficulty`, `category`, `subtype`, `instruction`, `sentence` or `question`, optional `choices`, `accepted_answers`, `known_errors`, `explanation`, and `source`. Lists use `|` between values. No student-data columns are accepted.
+
+The workflow is **teacher fills the CSV -> import -> validate -> coverage** (with a preview before the import is committed). Imports mark every row `pending_teacher_review`; the allowed sources are `Author-created demonstration exercise`, `Teacher-provided`, and `Textbook-adapted`. Bank changes are validated before saving, written atomically, and preceded by a timestamped backup in `backup/`; that directory is excluded from Git. The existing demonstration bank is never modified automatically.
 
 ### Two-minute dashboard demo
 

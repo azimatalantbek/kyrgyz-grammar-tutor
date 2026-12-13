@@ -29,6 +29,7 @@ htmlcov/
 *.temp
 *.swp
 *~
+/backup/
 
 # Private student records and school approval documents
 /private_data/

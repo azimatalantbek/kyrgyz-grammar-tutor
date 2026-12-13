@@ -1,5 +1,7 @@
 """Offline Streamlit dashboard for the Kyrgyz grammar tutor prototype."""
+from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import pandas as pd
@@ -21,6 +23,14 @@ from dashboard_logic import (
     submit_answer,
 )
 from error_diagnosis import load_exercises
+from exercise_bank import (
+    BANK_PATH,
+    check_csv_columns,
+    coverage_report,
+    csv_template,
+    import_csv,
+    validate_bank,
+)
 from interactive_demo import CATEGORY_NAMES_KY, TOPIC_NAMES_KY, exercise_instruction
 from recommender import score, score_components
 from storage import (
@@ -406,6 +416,75 @@ with tab_teacher:
         file_name=f"{st.session_state.student_code}_log.csv",
         mime="text/csv",
     )
+
+    st.subheader("Bank")
+    st.caption(
+        "Synthetic/demo data; teacher review pending. "
+        "Exercise imports do not accept student data."
+    )
+    st.download_button(
+        "Download exercise-bank CSV template",
+        data=csv_template(),
+        file_name="exercise_bank_template.csv",
+        mime="text/csv",
+    )
+    uploaded_bank_csv = st.file_uploader(
+        "Preview exercise CSV before import",
+        type=["csv"],
+        key="exercise-bank-csv",
+    )
+    if uploaded_bank_csv is not None:
+        try:
+            preview = pd.read_csv(
+                BytesIO(uploaded_bank_csv.getvalue()),
+                dtype=str,
+                keep_default_na=False,
+            )
+            check_csv_columns(list(preview.columns))
+        except (pd.errors.EmptyDataError, pd.errors.ParserError, ValueError) as error:
+            st.error(f"Could not preview CSV: {error}")
+        else:
+            st.dataframe(preview.head(20), use_container_width=True)
+            if st.button("Import valid rows", key="import-exercise-bank"):
+                temporary_path: Path | None = None
+                try:
+                    with NamedTemporaryFile(
+                        mode="wb",
+                        suffix=".csv",
+                        prefix="exercise-bank-import-",
+                        delete=False,
+                    ) as temporary_file:
+                        temporary_path = Path(temporary_file.name)
+                        temporary_file.write(uploaded_bank_csv.getvalue())
+                    result = import_csv(temporary_path, BANK_PATH)
+                except (OSError, ValueError) as error:
+                    st.error(f"Exercise import failed: {error}")
+                else:
+                    st.success(f"Imported {result['rows_added']} exercise rows.")
+                    if result["rows_rejected"]:
+                        st.warning(
+                            f"Rejected {len(result['rows_rejected'])} CSV rows."
+                        )
+                        st.dataframe(
+                            pd.DataFrame(result["rows_rejected"]),
+                            use_container_width=True,
+                        )
+                finally:
+                    if temporary_path is not None and temporary_path.exists():
+                        temporary_path.unlink()
+
+    bank_errors = validate_bank(BANK_PATH)
+    if bank_errors:
+        st.error("Exercise bank validation failed.")
+        st.code("\n".join(bank_errors))
+    else:
+        st.success("Exercise bank validation passed.")
+        report = coverage_report(BANK_PATH)
+        st.dataframe(report, use_container_width=True)
+        topic_counts = report[report["section"] == "topic"].set_index("label")[
+            "count"
+        ]
+        st.bar_chart(topic_counts)
 
 with tab_simulation:
     st.header("Synthetic learner simulation")
