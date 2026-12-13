@@ -4,7 +4,7 @@
 
 Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. Academic Supervisor: Dr Gulshat Mukhametzhanova. Project Owner: Ms Ishenalieva Gulzhan, Alysh Secondary School.
 
-**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, adaptive recommender, fixed-sequence baseline, and local REST API are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
+**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, adaptive recommender, fixed-sequence baseline, local REST API, and student web interface are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
 
 ## Completed functionality
 
@@ -23,6 +23,7 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `dashboard_logic.py` | Testable session, mastery, recommendation, log, CSV, and simulation helpers |
 | `dashboard.py` | Streamlit Diagnostic, adaptive/fixed Practice, Mastery, Teacher, and Simulation dashboard |
 | `api.py` | Local FastAPI endpoints for topics, exercises, diagnostics, mastery, modes, and practice |
+| `web/` | Plain HTML, CSS, and JavaScript student UI served locally by FastAPI |
 | `.streamlit/config.toml` | Disables Streamlit usage telemetry for the offline demo |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
 | `test_baseline.py` | Fixed-sequence selection tests |
@@ -119,6 +120,19 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/students/DEMO-001/answ
 ```
 
 Set `TUTOR_API_EXPORT_TOKEN` in the server process environment to enable CSV export. Missing, unset, or incorrect tokens receive `401 Unauthorized`; the token is never stored in source code. The API defines no student name, email, phone, address, or other contact fields; use anonymous student codes. Practice events use the existing event columns and store the selected mode. Diagnostic events continue to use `mode="diagnostic"`. Prior practice history and seen exercises are restored from those events on each request.
+
+### Student web interface (FR7)
+
+Start the local API using the loopback-only command above, then open `http://127.0.0.1:8000/`. The interface uses only the local API and local assets; all UI wording is in `web/strings.js`. It asks only for an anonymous student code. The synthetic-demo notice remains visible on every screen.
+
+Manual test checklist:
+
+- [ ] At phone width (about 360 px), use login, diagnostic, practice, feedback, and mastery without horizontal scrolling; verify buttons and inputs are easy to tap.
+- [ ] At tablet width (about 768 px) and desktop width, verify the layout remains readable and the mastery bars fit.
+- [ ] Verify Kyrgyz letters (ө, ү, ң) render correctly in headings, exercise content, and feedback.
+- [ ] Submit an answer that is not accepted or classified; verify unclassified feedback and that no answer key was shown before submission.
+- [ ] Switch between adaptive and fixed during a session; verify current mastery and event history remain intact and the next exercise follows the selected mode.
+- [ ] Verify the student-code screen has no name or contact fields and every screen shows the synthetic-demo notice.
 
 The dashboard has a sidebar checkbox named **Persist events to tutor.db**. Database files are ignored by Git. Logging stores only anonymous synthetic codes and exercise/event fields; it does not store names or contact details.
 

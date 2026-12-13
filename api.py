@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Iterator, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from dashboard_logic import new_session, next_exercise
@@ -315,6 +316,11 @@ def create_app(
             ],
         }
 
+    app.mount(
+        "/",
+        StaticFiles(directory=Path(__file__).with_name("web"), html=True),
+        name="web",
+    )
     return app
 
 

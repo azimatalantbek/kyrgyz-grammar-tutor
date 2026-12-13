@@ -1,0 +1,320 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #17243b;
+  background: #f5f7fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: #f5f7fb;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button,
+select,
+input {
+  min-height: 48px;
+}
+
+button {
+  border: 0;
+  border-radius: 0.65rem;
+  padding: 0.65rem 1rem;
+  color: #fff;
+  background: #183b70;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #102c55;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 3px;
+}
+
+button.secondary {
+  color: #183b70;
+  background: #e4ecf7;
+  border: 1px solid #9db1cd;
+}
+
+button.choice {
+  min-height: 44px;
+  color: #183b70;
+  background: #fff;
+  border: 1px solid #7d94b3;
+}
+
+.shell {
+  width: min(100% - 2rem, 64rem);
+  margin: 0 auto;
+  padding: 1rem 0 2rem;
+}
+
+.demo-banner {
+  margin-bottom: 1rem;
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #263b57;
+  font-weight: 700;
+  text-align: center;
+}
+
+.site-header,
+.toolbar,
+.actions,
+.mode-control,
+.mastery-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.site-header,
+.mastery-heading {
+  justify-content: space-between;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.55rem, 4vw, 2rem);
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: clamp(1.25rem, 3vw, 1.55rem);
+}
+
+.card {
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #c8d2df;
+  border-radius: 0.85rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(23 36 59 / 7%);
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+input,
+select {
+  width: 100%;
+  border: 1px solid #53677f;
+  border-radius: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  color: #17243b;
+  background: #fff;
+}
+
+.hint,
+.muted {
+  color: #43536b;
+}
+
+.hint {
+  margin-bottom: 0;
+  font-size: 0.95rem;
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #a61b1b;
+  color: #721c1c;
+  background: #fff0ef;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #14633d;
+  color: #124a32;
+  background: #eaf7ef;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0.5rem 0 1rem;
+}
+
+.toolbar nav,
+.actions,
+.choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.mode-control {
+  flex: 1 1 15rem;
+  max-width: 25rem;
+}
+
+.mode-control label {
+  flex: 0 0 auto;
+  font-weight: 650;
+}
+
+.exercise-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1.1rem;
+}
+
+.choice-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.metric {
+  padding: 0.8rem;
+  border-radius: 0.55rem;
+  background: #edf2f8;
+}
+
+.metric strong,
+.metric span {
+  display: block;
+}
+
+.mastery-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.mastery-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.2fr) minmax(10rem, 2fr) 4rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mastery-name {
+  overflow-wrap: anywhere;
+}
+
+.mastery-track {
+  position: relative;
+  height: 1.15rem;
+  overflow: visible;
+  border: 1px solid #8190a3;
+  border-radius: 999px;
+  background: #e6ebf2;
+}
+
+.mastery-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #176345;
+}
+
+.unlock-line {
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  left: 60%;
+  width: 3px;
+  background: #a64b00;
+}
+
+.unlock-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #57300b;
+}
+
+.unlock-swatch {
+  width: 3px;
+  height: 1.2rem;
+  background: #a64b00;
+}
+
+.screen-footer {
+  margin-top: 1rem;
+}
+
+@media (max-width: 640px) {
+  :root {
+    font-size: 17px;
+  }
+
+  .shell {
+    width: min(100% - 1rem, 40rem);
+    padding-top: 0.5rem;
+  }
+
+  .site-header,
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .mode-control {
+    max-width: none;
+  }
+
+  .mastery-row {
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem 0.65rem;
+  }
+
+  .mastery-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .mastery-value {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .actions > button,
+  .toolbar nav > button {
+    flex: 1 1 9rem;
+  }
+}

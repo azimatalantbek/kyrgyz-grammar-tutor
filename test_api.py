@@ -1,4 +1,5 @@
 """Tests for the local REST API and its existing tutor integrations."""
+import json
 import csv
 import sqlite3
 import secrets
@@ -281,6 +282,52 @@ def test_api_schemas_have_no_student_name_or_contact_fields(
         "address",
     ):
         assert field not in serialized_schema
+
+
+def test_web_page_and_local_assets_are_served(client: TestClient) -> None:
+    page = client.get("/")
+    assert page.status_code == 200
+    assert '<html lang="ky">' in page.text
+    assert "/styles.css" in page.text
+    assert "/strings.js" in page.text
+    assert "/app.js" in page.text
+
+    assets = [
+        client.get("/styles.css"),
+        client.get("/strings.js"),
+        client.get("/app.js"),
+    ]
+    assert all(asset.status_code == 200 for asset in assets)
+    assert "text/css" in assets[0].headers["content-type"]
+    assert all(
+        not any(url in asset.text for url in ("http://", "https://", "//fonts."))
+        for asset in [page, *assets]
+    )
+    assert "Synthetic demo - no real student data" in assets[1].text
+
+
+def test_pre_submission_responses_never_expose_answer_keys(
+    client: TestClient,
+) -> None:
+    bank = load_exercises()
+    public_responses = [
+        client.get("/exercises"),
+        client.get(f"/exercises/{bank[0]['id']}"),
+        client.get("/diagnostic/items?per_topic=1&seed=0"),
+        client.get("/students/DEMO-WEB-KEYS/next"),
+    ]
+    forbidden_fields = {
+        "accepted_answer",
+        "accepted_answers",
+        "known_errors",
+        "diagnosis_rules",
+    }
+
+    for response in public_responses:
+        assert response.status_code == 200
+        data = response.json()
+        serialized = json.dumps(data, ensure_ascii=False).lower()
+        assert not any(field in serialized for field in forbidden_fields)
 
 
 def test_invalid_answer_and_diagnostic_exercise_ids_are_rejected(
