@@ -4,8 +4,11 @@ import sys
 from collections import Counter
 from typing import Any, Callable, MutableMapping
 
-from diagnostic import run_diagnostic as calculate_diagnostic
-from diagnostic import select_diagnostic_items
+from diagnostic import (
+    log_diagnostic_answers,
+    run_diagnostic as calculate_diagnostic,
+    select_diagnostic_items,
+)
 from error_diagnosis import diagnose, load_exercises
 from graph import TOPICS, unlocked_topics
 from mastery import expected_success, initial_mastery, step_size, update
@@ -70,6 +73,14 @@ def initial_student_mastery() -> dict[int, float]:
     return {topic: initial_mastery(0, 0) for topic in TOPICS}
 
 
+def exercise_instruction(exercise: dict[str, Any]) -> str:
+    """Add the full-sentence reminder to sentence-correction exercises."""
+    instruction = exercise["instruction"]
+    if "sentence" in exercise and not exercise.get("choices"):
+        return f"{instruction} Type the full corrected sentence."
+    return instruction
+
+
 def process_answer(
     exercise: dict[str, Any],
     answer: str,
@@ -114,7 +125,7 @@ def _show_topics(mastery: MutableMapping[int, float]) -> None:
 def _show_exercise(exercise: dict[str, Any]) -> None:
     print(f"\nТема: {TOPIC_NAMES_KY[exercise['topic']]} (T{exercise['topic']})")
     print(f"Difficulty: {exercise['difficulty']:.1f}")
-    print(exercise["instruction"])
+    print(exercise_instruction(exercise))
     if "question" in exercise:
         print(exercise["question"])
     if "sentence" in exercise:
@@ -304,8 +315,9 @@ def run_interactive_diagnostic(
     input_fn: Callable[[str], str] | None = None,
     per_topic: int = 1,
     seed: int = 0,
+    log_db: str | None = None,
 ) -> dict[int, float]:
-    """Collect diagnostic answers and print the estimated mastery per topic."""
+    """Collect diagnostic answers, print estimates, and optionally log events."""
     if input_fn is None:
         input_fn = input
     items = select_diagnostic_items(exercises, per_topic=per_topic, seed=seed)
@@ -325,6 +337,21 @@ def run_interactive_diagnostic(
             print("Unclassified submissions count as incorrect for the diagnostic.")
 
     mastery = calculate_diagnostic(answers, exercises)
+    if log_db is not None:
+        conn = init_db(log_db)
+        try:
+            mastery_before = load_mastery(conn, STUDENT_ID)
+            log_diagnostic_answers(
+                conn,
+                STUDENT_ID,
+                answers,
+                exercises,
+                mastery_before,
+                mastery,
+            )
+        finally:
+            conn.close()
+
     print("\nDiagnostic mastery")
     topics_with_answers = {
         item["topic"] for item in items if item["id"] in answers
@@ -431,14 +458,12 @@ def main() -> None:
         const="tutor.db",
         default=None,
         metavar="PATH",
-        help="optionally log interactive or deterministic demo answers to SQLite",
+        help="optionally log interactive, demo, or diagnostic answers to SQLite",
     )
     args = parser.parse_args()
-    if args.diagnostic and args.log_db is not None:
-        parser.error("--log-db is not supported with --diagnostic")
     exercises = load_exercises()
     if args.diagnostic:
-        run_interactive_diagnostic(exercises)
+        run_interactive_diagnostic(exercises, log_db=args.log_db)
     elif args.demo:
         run_demo(exercises, log_db=args.log_db)
     else:

@@ -4,7 +4,11 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from diagnostic import run_diagnostic, select_diagnostic_items
+from diagnostic import (
+    log_diagnostic_answers,
+    run_diagnostic,
+    select_diagnostic_items,
+)
 from dashboard_logic import (
     error_summary,
     export_log_csv,
@@ -16,7 +20,7 @@ from dashboard_logic import (
     submit_answer,
 )
 from error_diagnosis import load_exercises
-from interactive_demo import CATEGORY_NAMES_KY, TOPIC_NAMES_KY
+from interactive_demo import CATEGORY_NAMES_KY, TOPIC_NAMES_KY, exercise_instruction
 from recommender import score, score_components
 from storage import init_db, load_mastery, log_event
 
@@ -111,7 +115,7 @@ with tab_diagnostic:
     st.caption(
         "Run before Practice to initialize mastery. Blank responses are skipped; "
         "non-empty unclassified responses count as incorrect. "
-        "Diagnostic answers are not written to tutor.db."
+        "When persistence is enabled, submitted answers are logged to tutor.db."
     )
     if st.session_state.state["log"]:
         st.warning("Reset the session before running a new diagnostic.")
@@ -123,7 +127,7 @@ with tab_diagnostic:
             submitted_answers = {}
             for item in diagnostic_items:
                 st.subheader(TOPIC_NAMES_KY[item["topic"]])
-                st.write(item["instruction"])
+                st.write(exercise_instruction(item))
                 if item.get("question"):
                     st.write(item["question"])
                 if item.get("sentence"):
@@ -151,6 +155,7 @@ with tab_diagnostic:
             if not answers:
                 st.warning("Enter at least one answer; mastery was not changed.")
             else:
+                mastery_before = st.session_state.state["mastery"].copy()
                 mastery = run_diagnostic(answers, exercises)
                 counts = {
                     topic: 0
@@ -166,6 +171,20 @@ with tab_diagnostic:
                 st.session_state.diagnostic_counts = counts
                 st.session_state.current_exercise = None
                 st.session_state.feedback = None
+                if st.session_state.persist_events:
+                    recommended = next_exercise(
+                        st.session_state.state,
+                        exercises,
+                    )
+                    log_diagnostic_answers(
+                        st.session_state.db_conn,
+                        st.session_state.student_code,
+                        answers,
+                        exercises,
+                        mastery_before,
+                        mastery,
+                        recommended["id"] if recommended is not None else None,
+                    )
                 st.success("Diagnostic mastery applied to this session.")
 
     if st.session_state.diagnostic_result is not None:
@@ -191,7 +210,7 @@ with tab_practice:
         st.info("Жеткиликтүү темаларда аткарыла элек тапшырма калган жок.")
     else:
         st.subheader(TOPIC_NAMES_KY[exercise["topic"]])
-        st.write(exercise["instruction"])
+        st.write(exercise_instruction(exercise))
         if exercise.get("question"):
             st.write(exercise["question"])
         if exercise.get("sentence"):

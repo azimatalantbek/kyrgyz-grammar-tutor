@@ -1,4 +1,6 @@
+import sqlite3
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -8,6 +10,7 @@ from error_diagnosis import load_exercises
 from graph import TOPICS, unlocked_topics
 from interactive_demo import (
     build_exercise_bank,
+    exercise_instruction,
     initial_student_mastery,
     main,
     process_answer,
@@ -141,33 +144,96 @@ def test_main_routes_diagnostic_flag_to_terminal_test(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The CLI diagnostic flag starts the diagnostic workflow."""
-    calls: list[list[dict[str, str]]] = []
+    calls: list[tuple[list[dict[str, str]], str | None]] = []
     monkeypatch.setattr(sys, "argv", ["interactive_demo.py", "--diagnostic"])
     monkeypatch.setattr(interactive_demo, "load_exercises", lambda: [])
     monkeypatch.setattr(
         interactive_demo,
         "run_interactive_diagnostic",
-        lambda exercises: calls.append(exercises),
+        lambda exercises, log_db=None: calls.append((exercises, log_db)),
     )
 
     main()
 
-    assert calls == [[]]
+    assert calls == [([], None)]
 
 
-def test_main_rejects_database_logging_with_diagnostic(
+def test_main_passes_database_logging_to_diagnostic(
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
-    """Unsupported diagnostic persistence is reported instead of ignored."""
+    """The CLI forwards the optional database path to diagnostic mode."""
+    database_path = tmp_path / "diagnostic.db"
+    calls: list[tuple[list[dict[str, str]], str | None]] = []
     monkeypatch.setattr(
         sys,
         "argv",
-        ["interactive_demo.py", "--diagnostic", "--log-db"],
+        [
+            "interactive_demo.py",
+            "--diagnostic",
+            "--log-db",
+            str(database_path),
+        ],
+    )
+    monkeypatch.setattr(interactive_demo, "load_exercises", lambda: [])
+    monkeypatch.setattr(
+        interactive_demo,
+        "run_interactive_diagnostic",
+        lambda exercises, log_db=None: calls.append((exercises, log_db)),
     )
 
-    with pytest.raises(SystemExit) as error:
-        main()
+    main()
 
-    assert error.value.code == 2
-    assert "--log-db is not supported with --diagnostic" in capsys.readouterr().err
+    assert calls == [([], str(database_path))]
+
+
+def test_diagnostic_events_are_logged_with_diagnostic_mode(tmp_path: Path) -> None:
+    """Submitted diagnostic answers use the existing SQLite event schema."""
+    exercises = load_exercises()
+    items = select_diagnostic_items(exercises)
+    responses = iter([
+        items[0]["accepted_answers"][0],
+        items[1]["known_errors"][0],
+        "жооп эрежеге дал келбейт",
+        *("" for _ in items[3:]),
+    ])
+    database_path = tmp_path / "diagnostic.db"
+
+    run_interactive_diagnostic(
+        exercises,
+        input_fn=lambda _: next(responses),
+        log_db=str(database_path),
+    )
+
+    with sqlite3.connect(database_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT student_code, exercise_id, status, mastery_before,
+                   mastery_after, mode
+            FROM events
+            ORDER BY id
+            """
+        ).fetchall()
+
+    assert [(row[1], row[2], row[5]) for row in rows] == [
+        (items[0]["id"], "correct", "diagnostic"),
+        (items[1]["id"], "incorrect", "diagnostic"),
+        (items[2]["id"], "unclassified", "diagnostic"),
+    ]
+    assert all(row[0] == "DEMO-001" and row[3] == 0.3 for row in rows)
+    assert rows[0][4] == 2 / 3
+    assert rows[1][4] == rows[2][4] == 1 / 3
+
+
+def test_sentence_correction_instruction_requests_full_sentence() -> None:
+    """Sentence corrections ask for a full sentence, unlike choice items."""
+    exercises = {
+        exercise["id"]: exercise for exercise in load_exercises()
+    }
+
+    assert "Type the full corrected sentence." in exercise_instruction(
+        exercises["T1_E001"]
+    )
+    assert "Type the full corrected sentence." not in exercise_instruction(
+        exercises["T6_E001"]
+    )

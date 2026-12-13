@@ -1,10 +1,12 @@
 """Diagnostic item selection and initial mastery estimation."""
 import random
+import sqlite3
 from typing import Any
 
 from error_diagnosis import diagnose
 from graph import TOPICS
-from mastery import initial_mastery
+from mastery import expected_success, initial_mastery
+from storage import log_event
 
 
 def select_diagnostic_items(
@@ -66,3 +68,41 @@ def run_diagnostic(
         topic: initial_mastery(correct_by_topic[topic], total_by_topic[topic])
         for topic in TOPICS
     }
+
+
+def log_diagnostic_answers(
+    conn: sqlite3.Connection,
+    student_code: str,
+    answers: dict[str, str],
+    exercises: list[dict[str, Any]],
+    mastery_before: dict[int, float],
+    mastery_after: dict[int, float],
+    recommended_next: str | None = None,
+) -> int:
+    """Write diagnostic submissions using the existing tutor event schema."""
+    exercises_by_id = {exercise["id"]: exercise for exercise in exercises}
+    for exercise_id, answer in answers.items():
+        exercise = exercises_by_id[exercise_id]
+        topic = exercise["topic"]
+        diagnosis = diagnose(exercise, answer)
+        log_event(
+            conn,
+            {
+                "student_code": student_code,
+                "exercise_id": exercise_id,
+                "topic": topic,
+                "answer": answer,
+                "status": diagnosis["status"],
+                "category": diagnosis["category"],
+                "subtype": diagnosis["subtype"],
+                "mastery_before": mastery_before[topic],
+                "mastery_after": mastery_after[topic],
+                "expected_success": expected_success(
+                    mastery_before[topic],
+                    exercise["difficulty"],
+                ),
+                "recommended_next": recommended_next,
+                "mode": "diagnostic",
+            },
+        )
+    return len(answers)

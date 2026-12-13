@@ -50,19 +50,21 @@ python -m pytest -q
 python interactive_demo.py
 python interactive_demo.py --demo
 python interactive_demo.py --diagnostic
+python interactive_demo.py --diagnostic --log-db tutor.db
 ```
 
 The regular demo prompts for answers and whether to continue. `--demo` needs no manual input and demonstrates a known incorrect answer, a correct answer, an accepted alternative, and an unclassified answer. The simulation remains available with `python run_demo.py 20`.
 
-`--diagnostic` selects one reproducible exercise per represented topic. Press Enter to skip an item. Submitted correct answers count toward `c`; submitted incorrect or unclassified answers count in `n` but not `c`. Topics with no submitted answers remain at mastery `0.3`. This mode is separate from `--demo` and does not support `--log-db`.
+`--diagnostic` selects one reproducible exercise per represented topic. Press Enter to skip an item. Submitted correct answers count toward `c`; submitted incorrect or unclassified answers count in `n` but not `c`. Unlike Practice, an unclassified diagnostic answer counts as incorrect instead of leaving mastery unchanged. If a valid answer is not recognized, this can lower the learner's starting mastery. Topics with no submitted answers remain at mastery `0.3`.
 
-The dashboard's **Diagnostic** tab applies estimates and answer counts to the active session. Run it before Practice; after practice starts, reset the session before running another diagnostic. Diagnostic answers are not written as database events.
+The dashboard's **Diagnostic** tab applies estimates and answer counts to the active session. Run it before Practice; after practice starts, reset the session before running another diagnostic. When **Persist events to tutor.db** is enabled, submitted diagnostic answers are logged using the existing event schema with `mode="diagnostic"`.
 
 Optional SQLite event logging is available for the terminal tutor:
 
 ```powershell
 python interactive_demo.py --log-db
 python interactive_demo.py --demo --log-db tutor.db
+python interactive_demo.py --diagnostic --log-db tutor.db
 python -c "from storage import init_db, export_csv; c=init_db('tutor.db'); print(export_csv(c, 'events.csv')); c.close()"
 ```
 
@@ -106,8 +108,9 @@ Unclassified / review: 1
 ## Diagnosis, data, and limitations
 
 - The bank contains **23 manually authored demonstration exercises** across orthography, punctuation, morphology, syntax/style, and lexical choice. Every item is marked `Author-created demonstration exercise` and `pending_teacher_review`; none is claimed to be an authentic student error or teacher-validated.
-- Diagnosis normalizes Unicode to NFC and strips surrounding whitespace. It preserves capitalization, punctuation, hyphens, and Kyrgyz letters, then checks accepted answers and explicit exercise rules. It is an exact-answer prototype, not a general-purpose Kyrgyz grammar checker.
-- The diagnostic samples exercises deterministically by topic and initializes each tested topic to `(correct + 1) / (submitted + 2)`; untested topics remain at `0.3`. An unclassified submitted answer counts as incorrect in this initial diagnostic estimate.
+- Diagnosis normalizes Unicode to NFC, strips surrounding whitespace, and collapses runs of spaces and tabs to one space. It preserves capitalization, punctuation, hyphens, and Kyrgyz letters, then checks accepted answers and explicit exercise rules. It is an exact-answer prototype, not a general-purpose Kyrgyz grammar checker.
+- Sentence-correction exercises request the full corrected sentence in the terminal tutor and dashboard.
+- The diagnostic samples exercises deterministically by topic and initializes each tested topic to `(correct + 1) / (submitted + 2)`; untested topics remain at `0.3`. An unclassified submitted answer counts as incorrect in this initial diagnostic estimate, unlike Practice, and may lower starting mastery when a valid answer is not recognized.
 - An unmatched or ambiguous answer is `unclassified`, is marked for review, and does not update mastery or recent-error history. It is excluded from subsequent recommendations as an attempted exercise.
 - Recommendations use the existing formula: `0.4 * (1 - mastery) + 0.3 * recent_errors + 0.2 * difficulty_fit + 0.1 * novelty`. Prerequisites retain the graph's 0.6 threshold. Locked topics cannot be recommended, and completed exercises are excluded. Because only unseen exercises are eligible, novelty is currently constant for eligible candidates.
 - The topic list and prerequisite edges are proposal candidates/illustrations and need project-owner review. The hand-authored bank is not a locked evaluation dataset.
