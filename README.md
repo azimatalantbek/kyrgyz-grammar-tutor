@@ -4,7 +4,7 @@
 
 Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. Academic Supervisor: Dr Gulshat Mukhametzhanova. Project Owner: Ms Ishenalieva Gulzhan, Alysh Secondary School.
 
-**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, and exercise recommender are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
+**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, adaptive recommender, and fixed-sequence baseline are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
 
 ## Completed functionality
 
@@ -13,18 +13,20 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `graph.py` | Twelve candidate grammar topics, illustrative prerequisites, cycle check, and unlock threshold of 0.6 |
 | `mastery.py` | Proposal's mastery model, including 0.3 for untested topics and `(correct + 1) / (total + 2)` after a diagnostic |
 | `recommender.py` | Existing weighted recommendation formula, difficulty fit, unseen-exercise filtering, and reproducible tie-breaking |
+| `baseline.py` | Reusable fixed exercise sequence, independent of mastery, unlocks, and recommender scores |
 | `demo_exercises.json` | Twenty-three author-created Kyrgyz demonstration exercises, separate from evaluation data |
 | `error_diagnosis.py` | Unicode-normalized, exact-answer matching against exercise-specific rules |
 | `diagnostic.py` | Seeded per-topic diagnostic sampling and initial mastery estimates |
 | `interactive_demo.py` | Diagnostic, interactive terminal session, and deterministic scripted demonstration |
 | `simulator.py`, `run_demo.py` | Existing synthetic learner simulation and policy comparison; historical results are not changed here |
 | `dashboard_logic.py` | Testable session, mastery, recommendation, log, CSV, and simulation helpers |
-| `dashboard.py` | Streamlit Diagnostic, Practice, Mastery, Teacher, and Simulation dashboard |
+| `dashboard.py` | Streamlit Diagnostic, adaptive/fixed Practice, Mastery, Teacher, and Simulation dashboard |
 | `.streamlit/config.toml` | Disables Streamlit usage telemetry for the offline demo |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
+| `test_baseline.py` | Fixed-sequence selection tests |
 | `test_diagnostic.py` | Diagnostic selection and mastery-estimation tests |
 | `test_*.py` | Existing and new unit/integration tests |
-| `storage.py` | SQLite students/events, mastery restoration, and UTF-8 CSV export |
+| `storage.py` | SQLite student modes, events, mastery restoration, and UTF-8 CSV export |
 | `test_storage.py` | Persistence, Cyrillic export, and anonymous-code tests |
 
 The tutor starts with synthetic student ID `DEMO-001`. Its starting topics come from the existing graph (topics 3, 4, and 8). It does not collect real student data or send responses to external services. Streamlit usage telemetry is disabled in the project configuration.
@@ -69,6 +71,8 @@ python -c "from storage import init_db, export_csv; c=init_db('tutor.db'); print
 ```
 
 The dashboard has a sidebar checkbox named **Persist events to tutor.db**. Database files are ignored by Git. Logging stores only anonymous synthetic codes and exercise/event fields; it does not store names or contact details.
+
+The sidebar's **Exercise mode** is saved per student. **Adaptive** retains the current mastery-based recommender. **Fixed** uses a textbook-style sequence: topics in ascending topic number, then exercises in ascending difficulty and exercise ID. It skips seen exercises, ignores mastery and recommender scores, and does not apply the 0.6 unlock rule. Switching modes does not reset mastery, seen exercises, or the session log. Practice events use the existing event schema and record `adaptive` or `fixed` in its `mode` column; diagnostic remains available in either mode, and diagnostic submissions retain `diagnostic`.
 
 ### Two-minute dashboard demo
 

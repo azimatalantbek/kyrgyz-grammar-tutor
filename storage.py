@@ -14,7 +14,8 @@ def init_db(path: str | Path = "tutor.db") -> sqlite3.Connection:
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS students (
-            code TEXT PRIMARY KEY
+            code TEXT PRIMARY KEY,
+            mode TEXT NOT NULL DEFAULT 'adaptive'
         );
 
         CREATE TABLE IF NOT EXISTS events (
@@ -41,8 +42,52 @@ def init_db(path: str | Path = "tutor.db") -> sqlite3.Connection:
             ON events(student_code, topic);
         """
     )
+    student_columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(students)").fetchall()
+    }
+    if "mode" not in student_columns:
+        conn.execute(
+            "ALTER TABLE students "
+            "ADD COLUMN mode TEXT NOT NULL DEFAULT 'adaptive'"
+        )
     conn.commit()
     return conn
+
+
+def load_student_mode(
+    conn: sqlite3.Connection,
+    student_code: str,
+) -> str:
+    """Load a student's saved exercise mode, defaulting to adaptive."""
+    row = conn.execute(
+        "SELECT mode FROM students WHERE code = ?",
+        (student_code,),
+    ).fetchone()
+    if row is None:
+        return "adaptive"
+    mode = row[0]
+    if mode not in {"adaptive", "fixed"}:
+        raise ValueError(f"invalid exercise mode stored for {student_code}: {mode}")
+    return mode
+
+
+def save_student_mode(
+    conn: sqlite3.Connection,
+    student_code: str,
+    mode: str,
+) -> None:
+    """Persist a student's exercise mode."""
+    if mode not in {"adaptive", "fixed"}:
+        raise ValueError(f"unknown exercise mode: {mode}")
+    conn.execute(
+        "INSERT OR IGNORE INTO students(code) VALUES (?)",
+        (student_code,),
+    )
+    conn.execute(
+        "UPDATE students SET mode = ? WHERE code = ?",
+        (mode, student_code),
+    )
+    conn.commit()
 
 
 def log_event(conn: sqlite3.Connection, event: dict[str, Any]) -> int:

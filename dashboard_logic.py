@@ -6,6 +6,7 @@ from typing import Any
 
 import pandas as pd
 
+from baseline import fixed_sequence_next
 from graph import PREREQ, TOPICS, unlocked_topics
 from interactive_demo import (
     build_exercise_bank,
@@ -32,8 +33,14 @@ def new_session(student_code: str) -> dict[str, Any]:
 def next_exercise(
     state: dict[str, Any],
     exercises: list[dict[str, Any]],
+    mode: str = "adaptive",
 ) -> dict[str, Any] | None:
-    """Choose the next unseen exercise from currently unlocked topics."""
+    """Choose the next exercise using adaptive or fixed-sequence ordering."""
+    if mode == "fixed":
+        return fixed_sequence_next(state, exercises)
+    if mode != "adaptive":
+        raise ValueError(f"unknown exercise mode: {mode}")
+
     bank = build_exercise_bank(exercises)
     available = unlocked_topics(state["mastery"])
     return choose(

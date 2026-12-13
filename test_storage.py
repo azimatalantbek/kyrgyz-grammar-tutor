@@ -7,7 +7,14 @@ from pathlib import Path
 from error_diagnosis import load_exercises
 from graph import TOPICS
 from interactive_demo import process_answer, run_demo, run_interactive
-from storage import export_csv, init_db, load_mastery, log_event
+from storage import (
+    export_csv,
+    init_db,
+    load_mastery,
+    load_student_mode,
+    log_event,
+    save_student_mode,
+)
 
 
 def _event(student_code: str = "DEMO-101") -> dict:
@@ -117,7 +124,7 @@ def test_database_stores_no_names(tmp_path):
         row[1]
         for row in conn.execute("PRAGMA table_info(events)").fetchall()
     ]
-    assert student_columns == ["code"]
+    assert student_columns == ["code", "mode"]
     assert event_columns == [
         "id", "ts", "student_code", "exercise_id", "topic", "answer",
         "status", "category", "subtype", "mastery_before", "mastery_after",
@@ -126,6 +133,62 @@ def test_database_stores_no_names(tmp_path):
     assert conn.execute(
         "SELECT code FROM students"
     ).fetchone()[0] == "S-7K3Q"
+    conn.close()
+
+
+def test_existing_students_table_gets_adaptive_mode_migration(tmp_path):
+    database_path = tmp_path / "legacy.db"
+    legacy = sqlite3.connect(database_path)
+    legacy.execute("CREATE TABLE students (code TEXT PRIMARY KEY)")
+    legacy.execute("INSERT INTO students(code) VALUES ('DEMO-OLD')")
+    legacy.commit()
+    legacy.close()
+
+    conn = init_db(database_path)
+
+    assert load_student_mode(conn, "DEMO-OLD") == "adaptive"
+    assert [
+        row[1] for row in conn.execute("PRAGMA table_info(students)").fetchall()
+    ] == ["code", "mode"]
+    conn.close()
+
+
+def test_student_mode_is_saved_per_student(tmp_path):
+    database_path = tmp_path / "modes.db"
+    conn = init_db(database_path)
+
+    save_student_mode(conn, "DEMO-FIXED", "fixed")
+    conn.close()
+
+    conn = init_db(database_path)
+    assert load_student_mode(conn, "DEMO-FIXED") == "fixed"
+    assert load_student_mode(conn, "DEMO-ADAPTIVE") == "adaptive"
+    conn.close()
+
+
+def test_adaptive_and_fixed_events_use_the_same_log_columns(tmp_path):
+    conn = init_db(tmp_path / "modes.db")
+    for mode in ("adaptive", "fixed"):
+        event = _event(f"DEMO-{mode.upper()}")
+        event["mode"] = mode
+        log_event(conn, event)
+
+    columns = [
+        row[1] for row in conn.execute("PRAGMA table_info(events)").fetchall()
+    ]
+    modes = [
+        row[0]
+        for row in conn.execute(
+            "SELECT mode FROM events ORDER BY id"
+        ).fetchall()
+    ]
+
+    assert columns == [
+        "id", "ts", "student_code", "exercise_id", "topic", "answer",
+        "status", "category", "subtype", "mastery_before", "mastery_after",
+        "expected_success", "recommended_next", "mode",
+    ]
+    assert modes == ["adaptive", "fixed"]
     conn.close()
 
 

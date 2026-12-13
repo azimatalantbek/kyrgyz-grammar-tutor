@@ -1,4 +1,5 @@
 """Offline Streamlit dashboard for the Kyrgyz grammar tutor prototype."""
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -22,7 +23,13 @@ from dashboard_logic import (
 from error_diagnosis import load_exercises
 from interactive_demo import CATEGORY_NAMES_KY, TOPIC_NAMES_KY, exercise_instruction
 from recommender import score, score_components
-from storage import init_db, load_mastery, log_event
+from storage import (
+    init_db,
+    load_mastery,
+    load_student_mode,
+    log_event,
+    save_student_mode,
+)
 
 
 def reset_session() -> None:
@@ -97,6 +104,38 @@ if "diagnostic_result" not in st.session_state:
     st.session_state.diagnostic_counts = None
 if "diagnostic_generation" not in st.session_state:
     st.session_state.diagnostic_generation = 0
+
+mode_conn = None
+close_mode_conn = False
+if persist_events:
+    mode_conn = st.session_state.db_conn
+elif Path("tutor.db").exists():
+    mode_conn = init_db("tutor.db")
+    close_mode_conn = True
+stored_mode = (
+    load_student_mode(mode_conn, student_code)
+    if mode_conn is not None
+    else "adaptive"
+)
+mode_key = f"student-mode-{student_code}"
+if mode_key not in st.session_state:
+    st.session_state[mode_key] = stored_mode
+selected_mode = st.sidebar.selectbox(
+    "Exercise mode",
+    ["adaptive", "fixed"],
+    key=mode_key,
+)
+if selected_mode != stored_mode:
+    if mode_conn is None:
+        mode_conn = init_db("tutor.db")
+        close_mode_conn = True
+    save_student_mode(mode_conn, student_code, selected_mode)
+if close_mode_conn and mode_conn is not None:
+    mode_conn.close()
+previous_mode = st.session_state.get("student_mode")
+if previous_mode is not None and previous_mode != selected_mode:
+    st.session_state.current_exercise = None
+st.session_state.student_mode = selected_mode
 
 st.sidebar.button("Reset session", on_click=reset_session)
 
@@ -175,6 +214,7 @@ with tab_diagnostic:
                     recommended = next_exercise(
                         st.session_state.state,
                         exercises,
+                        mode=selected_mode,
                     )
                     log_diagnostic_answers(
                         st.session_state.db_conn,
@@ -203,7 +243,11 @@ with tab_practice:
     st.header("Practice")
     exercise = st.session_state.current_exercise
     if exercise is None:
-        exercise = next_exercise(st.session_state.state, exercises)
+        exercise = next_exercise(
+            st.session_state.state,
+            exercises,
+            mode=selected_mode,
+        )
         st.session_state.current_exercise = exercise
 
     if exercise is None:
@@ -225,6 +269,7 @@ with tab_practice:
                 recommended = next_exercise(
                     st.session_state.state,
                     exercises,
+                    mode=selected_mode,
                 )
                 diagnosis = feedback["diagnosis"]
                 log_event(
@@ -243,7 +288,7 @@ with tab_practice:
                         "recommended_next": (
                             recommended["id"] if recommended is not None else None
                         ),
-                        "mode": "adaptive",
+                        "mode": selected_mode,
                     },
                 )
             st.session_state.feedback = feedback
@@ -273,22 +318,32 @@ with tab_practice:
             f"{feedback['mastery_before']:.3f} -> {feedback['mastery_after']:.3f}"
         )
 
-        next_item = next_exercise(st.session_state.state, exercises)
+        next_item = next_exercise(
+            st.session_state.state,
+            exercises,
+            mode=selected_mode,
+        )
         if next_item is not None:
-            components = score_components(
-                next_item,
-                st.session_state.state["mastery"],
-                st.session_state.state["history"],
-                st.session_state.state["seen"],
-            )
-            st.write(
-                "Next recommendation score components: "
-                + ", ".join(f"{name}={value:.3f}" for name, value in components.items())
-            )
-            st.write(
-                f"Next exercise score: "
-                f"{score(next_item, st.session_state.state['mastery'], st.session_state.state['history'], st.session_state.state['seen']):.3f}"
-            )
+            if selected_mode == "adaptive":
+                components = score_components(
+                    next_item,
+                    st.session_state.state["mastery"],
+                    st.session_state.state["history"],
+                    st.session_state.state["seen"],
+                )
+                st.write(
+                    "Next recommendation score components: "
+                    + ", ".join(
+                        f"{name}={value:.3f}"
+                        for name, value in components.items()
+                    )
+                )
+                st.write(
+                    f"Next exercise score: "
+                    f"{score(next_item, st.session_state.state['mastery'], st.session_state.state['history'], st.session_state.state['seen']):.3f}"
+                )
+            else:
+                st.write("Next exercise follows the fixed sequence.")
         if st.button("Next exercise"):
             st.session_state.feedback = None
             st.session_state.current_exercise = None

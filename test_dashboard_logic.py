@@ -11,6 +11,7 @@ from dashboard_logic import (
     next_exercise,
     submit_answer,
 )
+from diagnostic import run_diagnostic
 from error_diagnosis import load_exercises
 from graph import TOPICS, unlocked_topics
 
@@ -36,12 +37,46 @@ def test_five_answer_session_updates_and_logs():
     assert set(state["answer_counts"]) == set(TOPICS)
 
 
+def test_fixed_mode_uses_fixed_sequence_without_resetting_progress():
+    state = new_session("DEMO-FIXED")
+    exercises = load_exercises()
+    state["seen"].add("T1_E001")
+    state["mastery"][3] = 0.95
+    before = (
+        state["mastery"].copy(),
+        state["seen"].copy(),
+        state["log"].copy(),
+    )
+
+    selected = next_exercise(state, exercises, mode="fixed")
+
+    assert selected is not None
+    assert selected["id"] != "T1_E001"
+    assert state["mastery"] == before[0]
+    assert state["seen"] == before[1]
+    assert state["log"] == before[2]
+
+
+def test_diagnostic_still_estimates_mastery_with_fixed_practice_mode():
+    state = new_session("DEMO-FIXED-DIAGNOSTIC")
+    exercises = load_exercises()
+    selected = next_exercise(state, exercises, mode="fixed")
+    assert selected is not None
+
+    estimated = run_diagnostic(
+        {selected["id"]: selected["accepted_answers"][0]},
+        exercises,
+    )
+
+    assert estimated[selected["topic"]] > 0.3
+
+
 def test_locked_topics_are_never_recommended():
     """The recommender receives only graph-unlocked topic IDs."""
     state = new_session("DEMO-002")
     exercises = load_exercises()
     for _ in range(50):
-        exercise = next_exercise(state, exercises)
+        exercise = next_exercise(state, exercises, mode="adaptive")
         if exercise is None:
             break
         submit_answer(state, exercise, "completely unknown answer")
