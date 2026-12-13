@@ -4,7 +4,7 @@
 
 Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. Academic Supervisor: Dr Gulshat Mukhametzhanova. Project Owner: Ms Ishenalieva Gulzhan, Alysh Secondary School.
 
-**Status:** Offline research prototype; the terminal tutor, mastery initialization, exercise-specific diagnosis, and exercise recommender are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
+**Status:** Offline research prototype; the terminal tutor, diagnostic mastery initialization, exercise-specific diagnosis, and exercise recommender are implemented. The exercise content and illustrative prerequisite graph have not been teacher-validated.
 
 ## Completed functionality
 
@@ -15,12 +15,14 @@ Final Year Project, University of Central Asia (COMP4811), by Azima Tostonova. A
 | `recommender.py` | Existing weighted recommendation formula, difficulty fit, unseen-exercise filtering, and reproducible tie-breaking |
 | `demo_exercises.json` | Twenty-three author-created Kyrgyz demonstration exercises, separate from evaluation data |
 | `error_diagnosis.py` | Unicode-normalized, exact-answer matching against exercise-specific rules |
-| `interactive_demo.py` | Interactive terminal session and deterministic scripted demonstration |
+| `diagnostic.py` | Seeded per-topic diagnostic sampling and initial mastery estimates |
+| `interactive_demo.py` | Diagnostic, interactive terminal session, and deterministic scripted demonstration |
 | `simulator.py`, `run_demo.py` | Existing synthetic learner simulation and policy comparison; historical results are not changed here |
 | `dashboard_logic.py` | Testable session, mastery, recommendation, log, CSV, and simulation helpers |
-| `dashboard.py` | Streamlit Practice, Mastery, Teacher, and Simulation dashboard |
+| `dashboard.py` | Streamlit Diagnostic, Practice, Mastery, Teacher, and Simulation dashboard |
 | `.streamlit/config.toml` | Disables Streamlit usage telemetry for the offline demo |
 | `test_dashboard_logic.py` | Dashboard logic unit tests |
+| `test_diagnostic.py` | Diagnostic selection and mastery-estimation tests |
 | `test_*.py` | Existing and new unit/integration tests |
 | `storage.py` | SQLite students/events, mastery restoration, and UTF-8 CSV export |
 | `test_storage.py` | Persistence, Cyrillic export, and anonymous-code tests |
@@ -47,9 +49,14 @@ streamlit run dashboard.py
 python -m pytest -q
 python interactive_demo.py
 python interactive_demo.py --demo
+python interactive_demo.py --diagnostic
 ```
 
 The regular demo prompts for answers and whether to continue. `--demo` needs no manual input and demonstrates a known incorrect answer, a correct answer, an accepted alternative, and an unclassified answer. The simulation remains available with `python run_demo.py 20`.
+
+`--diagnostic` selects one reproducible exercise per represented topic. Press Enter to skip an item. Submitted correct answers count toward `c`; submitted incorrect or unclassified answers count in `n` but not `c`. Topics with no submitted answers remain at mastery `0.3`. This mode is separate from `--demo` and does not support `--log-db`.
+
+The dashboard's **Diagnostic** tab applies estimates and answer counts to the active session. Run it before Practice; after practice starts, reset the session before running another diagnostic. Diagnostic answers are not written as database events.
 
 Optional SQLite event logging is available for the terminal tutor:
 
@@ -64,10 +71,11 @@ The dashboard has a sidebar checkbox named **Persist events to tutor.db**. Datab
 ### Two-minute dashboard demo
 
 1. Start `streamlit run dashboard.py` and select a synthetic `DEMO-001` to `DEMO-005` student.
-2. On **Practice**, submit one correct, one incorrect, and one unknown answer.
-3. Open **Mastery** to show topic bars, the 0.6 unlock threshold, and prerequisite graph.
-4. Open **Teacher view** to show error categories, the session log, the teacher-review notice, and CSV export.
-5. Open **Simulation** and explain that the saved rows come from synthetic learners; they demonstrate code behaviour, not real-world validity.
+2. On **Diagnostic**, answer at least one item and submit to initialize session mastery; blank items are skipped.
+3. On **Practice**, submit one correct, one incorrect, and one unknown answer.
+4. Open **Mastery** to show topic bars, the 0.6 unlock threshold, and prerequisite graph.
+5. Open **Teacher view** to show error categories, the session log, the teacher-review notice, and CSV export.
+6. Open **Simulation** and explain that the saved rows come from synthetic learners; they demonstrate code behaviour, not real-world validity.
 
 ## Example output
 
@@ -99,6 +107,7 @@ Unclassified / review: 1
 
 - The bank contains **23 manually authored demonstration exercises** across orthography, punctuation, morphology, syntax/style, and lexical choice. Every item is marked `Author-created demonstration exercise` and `pending_teacher_review`; none is claimed to be an authentic student error or teacher-validated.
 - Diagnosis normalizes Unicode to NFC and strips surrounding whitespace. It preserves capitalization, punctuation, hyphens, and Kyrgyz letters, then checks accepted answers and explicit exercise rules. It is an exact-answer prototype, not a general-purpose Kyrgyz grammar checker.
+- The diagnostic samples exercises deterministically by topic and initializes each tested topic to `(correct + 1) / (submitted + 2)`; untested topics remain at `0.3`. An unclassified submitted answer counts as incorrect in this initial diagnostic estimate.
 - An unmatched or ambiguous answer is `unclassified`, is marked for review, and does not update mastery or recent-error history. It is excluded from subsequent recommendations as an attempted exercise.
 - Recommendations use the existing formula: `0.4 * (1 - mastery) + 0.3 * recent_errors + 0.2 * difficulty_fit + 0.1 * novelty`. Prerequisites retain the graph's 0.6 threshold. Locked topics cannot be recommended, and completed exercises are excluded. Because only unseen exercises are eligible, novelty is currently constant for eligible candidates.
 - The topic list and prerequisite edges are proposal candidates/illustrations and need project-owner review. The hand-authored bank is not a locked evaluation dataset.

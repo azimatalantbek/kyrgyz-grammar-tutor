@@ -4,6 +4,8 @@ import sys
 from collections import Counter
 from typing import Any, Callable, MutableMapping
 
+from diagnostic import run_diagnostic as calculate_diagnostic
+from diagnostic import select_diagnostic_items
 from error_diagnosis import diagnose, load_exercises
 from graph import TOPICS, unlocked_topics
 from mastery import expected_success, initial_mastery, step_size, update
@@ -297,6 +299,44 @@ def run_demo(
     _print_summary(mastery, outcomes, seen)
 
 
+def run_interactive_diagnostic(
+    exercises: list[dict[str, Any]],
+    input_fn: Callable[[str], str] | None = None,
+    per_topic: int = 1,
+    seed: int = 0,
+) -> dict[int, float]:
+    """Collect diagnostic answers and print the estimated mastery per topic."""
+    if input_fn is None:
+        input_fn = input
+    items = select_diagnostic_items(exercises, per_topic=per_topic, seed=seed)
+    answers: dict[str, str] = {}
+
+    print("KYRGYZ GRAMMAR TUTOR — DIAGNOSTIC")
+    for exercise in items:
+        _show_exercise(exercise)
+        answer = input_fn("\nЖообуңуз (Enter to skip): ")
+        if not answer.strip():
+            print("Skipped; this item is not included in the estimate.")
+            continue
+        answers[exercise["id"]] = answer
+        status = diagnose(exercise, answer)["status"]
+        print(f"Result: {status.capitalize()}")
+        if status == "unclassified":
+            print("Unclassified submissions count as incorrect for the diagnostic.")
+
+    mastery = calculate_diagnostic(answers, exercises)
+    print("\nDiagnostic mastery")
+    topics_with_answers = {
+        item["topic"] for item in items if item["id"] in answers
+    }
+    for topic in TOPICS:
+        state = "tested" if topic in topics_with_answers else "untested"
+        print(
+            f"T{topic} {TOPIC_NAMES_KY[topic]}: {mastery[topic]:.3f} ({state})"
+        )
+    return mastery
+
+
 def run_interactive(
     exercises: list[dict[str, Any]],
     input_fn: Callable[[str], str] | None = None,
@@ -374,10 +414,16 @@ def main() -> None:
     if reconfigure_stdout is not None:
         reconfigure_stdout(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Offline Kyrgyz grammar tutor prototype")
-    parser.add_argument(
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
         "--demo",
         action="store_true",
         help="run deterministic examples without interactive input",
+    )
+    mode_group.add_argument(
+        "--diagnostic",
+        action="store_true",
+        help="run a diagnostic test and estimate initial topic mastery",
     )
     parser.add_argument(
         "--log-db",
@@ -385,11 +431,15 @@ def main() -> None:
         const="tutor.db",
         default=None,
         metavar="PATH",
-        help="optionally log answered exercises to a SQLite database",
+        help="optionally log interactive or deterministic demo answers to SQLite",
     )
     args = parser.parse_args()
+    if args.diagnostic and args.log_db is not None:
+        parser.error("--log-db is not supported with --diagnostic")
     exercises = load_exercises()
-    if args.demo:
+    if args.diagnostic:
+        run_interactive_diagnostic(exercises)
+    elif args.demo:
         run_demo(exercises, log_db=args.log_db)
     else:
         run_interactive(exercises, log_db=args.log_db)

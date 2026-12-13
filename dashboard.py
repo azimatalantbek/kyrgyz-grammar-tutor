@@ -4,6 +4,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
+from diagnostic import run_diagnostic, select_diagnostic_items
 from dashboard_logic import (
     error_summary,
     export_log_csv,
@@ -31,6 +32,11 @@ def reset_session() -> None:
     st.session_state.state = state
     st.session_state.current_exercise = None
     st.session_state.feedback = None
+    st.session_state.diagnostic_result = None
+    st.session_state.diagnostic_counts = None
+    st.session_state.diagnostic_generation = (
+        st.session_state.get("diagnostic_generation", 0) + 1
+    )
 
 
 def graphviz_source(state: dict[str, Any]) -> str:
@@ -82,16 +88,97 @@ if "state" not in st.session_state:
         )
     st.session_state.current_exercise = None
     st.session_state.feedback = None
+if "diagnostic_result" not in st.session_state:
+    st.session_state.diagnostic_result = None
+    st.session_state.diagnostic_counts = None
+if "diagnostic_generation" not in st.session_state:
+    st.session_state.diagnostic_generation = 0
 
 st.sidebar.button("Reset session", on_click=reset_session)
 
 exercises = load_exercises()
-tab_practice, tab_mastery, tab_teacher, tab_simulation = st.tabs([
+diagnostic_items = select_diagnostic_items(exercises)
+tab_diagnostic, tab_practice, tab_mastery, tab_teacher, tab_simulation = st.tabs([
+    "Diagnostic",
     "Practice",
     "Mastery",
     "Teacher view",
     "Simulation",
 ])
+
+with tab_diagnostic:
+    st.header("Diagnostic")
+    st.caption(
+        "Run before Practice to initialize mastery. Blank responses are skipped; "
+        "non-empty unclassified responses count as incorrect. "
+        "Diagnostic answers are not written to tutor.db."
+    )
+    if st.session_state.state["log"]:
+        st.warning("Reset the session before running a new diagnostic.")
+        if st.button("Reset session before diagnostic", key="reset-before-diagnostic"):
+            reset_session()
+            st.rerun()
+    else:
+        with st.form("diagnostic-form"):
+            submitted_answers = {}
+            for item in diagnostic_items:
+                st.subheader(TOPIC_NAMES_KY[item["topic"]])
+                st.write(item["instruction"])
+                if item.get("question"):
+                    st.write(item["question"])
+                if item.get("sentence"):
+                    st.write(item["sentence"])
+                for choice in item.get("choices", []):
+                    st.write(choice)
+                submitted_answers[item["id"]] = st.text_input(
+                    "Жообуңуз",
+                    key=(
+                        f"diagnostic-{student_code}-"
+                        f"{st.session_state.diagnostic_generation}-{item['id']}"
+                    ),
+                )
+            diagnostic_submitted = st.form_submit_button(
+                "Submit diagnostic",
+                type="primary",
+            )
+
+        if diagnostic_submitted:
+            answers = {
+                exercise_id: answer
+                for exercise_id, answer in submitted_answers.items()
+                if answer.strip()
+            }
+            if not answers:
+                st.warning("Enter at least one answer; mastery was not changed.")
+            else:
+                mastery = run_diagnostic(answers, exercises)
+                counts = {
+                    topic: 0
+                    for topic in st.session_state.state["answer_counts"]
+                }
+                for item in diagnostic_items:
+                    if item["id"] in answers:
+                        counts[item["topic"]] += 1
+                        st.session_state.state["seen"].add(item["id"])
+                st.session_state.state["mastery"] = mastery
+                st.session_state.state["answer_counts"] = counts
+                st.session_state.diagnostic_result = mastery
+                st.session_state.diagnostic_counts = counts
+                st.session_state.current_exercise = None
+                st.session_state.feedback = None
+                st.success("Diagnostic mastery applied to this session.")
+
+    if st.session_state.diagnostic_result is not None:
+        st.subheader("Estimated mastery")
+        result_rows = [
+            {
+                "Topic": TOPIC_NAMES_KY[topic],
+                "Mastery": mastery,
+                "Submitted answers": st.session_state.diagnostic_counts[topic],
+            }
+            for topic, mastery in st.session_state.diagnostic_result.items()
+        ]
+        st.dataframe(pd.DataFrame(result_rows), use_container_width=True)
 
 with tab_practice:
     st.header("Practice")
